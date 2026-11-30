@@ -41,6 +41,20 @@ class ProfileScreen extends ConsumerWidget {
                   Text(user?.email ?? '', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                 ]),
               ),
+              IconButton(
+                tooltip: s.editName,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () async {
+                  final name = await askText(context,
+                      title: s.editName, label: s.name, initial: user?.displayName ?? '', confirmLabel: s.save, cancelLabel: s.cancel);
+                  if (name == null || !context.mounted) return;
+                  try {
+                    await repo.updateDisplayName(name);
+                  } catch (e) {
+                    if (context.mounted) showMessage(context, withErrorCode(s.somethingWrong, e));
+                  }
+                },
+              ),
             ]),
           ),
         ),

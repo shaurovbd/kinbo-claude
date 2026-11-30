@@ -143,9 +143,15 @@ class FirestoreListRepository implements ListRepository {
 
   @override
   Future<void> deleteList(ShoppingList list) async {
-    for (final sub in [Paths.products, Paths.activities]) {
+    // Activity entries may only be read with a memberIds filter (security
+    // rules check that every result belongs to the reader).
+    final queries = <Query<Map<String, dynamic>>>[
+      _products(list.id),
+      _list(list.id).collection(Paths.activities).where('memberIds', arrayContains: list.ownerId),
+    ];
+    for (final query in queries) {
       while (true) {
-        final snap = await _list(list.id).collection(sub).limit(200).get();
+        final snap = await query.limit(200).get();
         if (snap.docs.isEmpty) break;
         final batch = _db.batch();
         for (final d in snap.docs) {

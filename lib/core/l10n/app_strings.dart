@@ -149,6 +149,7 @@ class AppStrings {
   String purchases(String n) => t('$n-টি কেনাকাটা', '$n purchases');
 
   // Profile
+  String get editName => t('নাম বদলান', 'Edit name');
   String get language => t('ভাষা', 'Language');
   String get theme => t('থিম', 'Theme');
   String get themeSystem => t('ফোনের মতো', 'System');

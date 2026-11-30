@@ -80,3 +80,7 @@ Future<String?> askText(
     ),
   );
 }
+
+/// "<message> (<firebase code>)" so screenshots show what failed.
+String withErrorCode(String message, Object error) =>
+    error is FirebaseException ? '$message (${error.code})' : message;

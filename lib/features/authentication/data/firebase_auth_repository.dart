@@ -83,7 +83,9 @@ class FirebaseAuthRepository implements AuthRepository {
           // An account first created with email/password keeps an empty
           // name and photo; fill them from the Google profile.
           final googleName = account.displayName?.trim();
-          if ((user.displayName?.trim().isEmpty ?? true) && googleName != null && googleName.isNotEmpty) {
+          final current = user.displayName?.trim() ?? '';
+          final emailPrefix = (user.email ?? '').split('@').first;
+          if ((current.isEmpty || current == emailPrefix) && googleName != null && googleName.isNotEmpty) {
             await user.updateDisplayName(googleName);
           }
           if (user.photoURL == null && account.photoUrl != null) {
@@ -94,6 +96,15 @@ class FirebaseAuthRepository implements AuthRepository {
         } on GoogleSignInException catch (e) {
           throw AuthFailure(e.code == GoogleSignInExceptionCode.canceled ? 'canceled' : 'google-${e.code.name}');
         }
+      });
+
+  @override
+  Future<void> updateDisplayName(String name) => _guard(() async {
+        final user = _auth.currentUser;
+        if (user == null) return;
+        await user.updateDisplayName(name.trim());
+        await user.reload();
+        await _ensureUserDoc(_auth.currentUser ?? user, name: name.trim());
       });
 
   @override
@@ -129,7 +140,7 @@ class FirebaseAuthRepository implements AuthRepository {
           final others = members.where((m) => m != uid).toList();
           if (data['ownerId'] == uid && others.isEmpty) {
             await _deleteSubcollection(doc.reference.collection(Paths.products));
-            await _deleteSubcollection(doc.reference.collection(Paths.activities));
+            await _deleteQuery(doc.reference.collection(Paths.activities).where('memberIds', arrayContains: uid));
             await doc.reference.delete();
           } else if (data['ownerId'] == uid) {
             final heir = others.first;

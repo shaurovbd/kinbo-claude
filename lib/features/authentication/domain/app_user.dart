@@ -16,6 +16,7 @@ abstract interface class AuthRepository {
   Future<void> registerWithEmail(String name, String email, String password);
   Future<void> signInWithGoogle();
   Future<void> sendPasswordReset(String email);
+  Future<void> updateDisplayName(String name);
   Future<void> signOut();
 
   /// Removes the user's own data, leaves shared lists, then deletes the

@@ -131,8 +131,8 @@ Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList l
       try {
         final id = await repo.duplicateList(list, s.copyOf(list.name), user);
         if (context.mounted) context.push('/lists/$id');
-      } catch (_) {
-        if (context.mounted) showMessage(context, s.somethingWrong);
+      } catch (e) {
+        if (context.mounted) showMessage(context, withErrorCode(s.somethingWrong, e));
       }
     case 'archive':
       fireAndReport(context, repo.setArchived(list, !list.archived, user), s.somethingWrong);
@@ -144,8 +144,8 @@ Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList l
       try {
         await repo.deleteList(list);
         if (router.canPop()) router.pop();
-      } catch (_) {
-        if (context.mounted) showMessage(context, s.somethingWrong);
+      } catch (e) {
+        if (context.mounted) showMessage(context, withErrorCode(s.somethingWrong, e));
       }
   }
 }
