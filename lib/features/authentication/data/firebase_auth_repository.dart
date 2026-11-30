@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../firebase/firebase_providers.dart';
 import '../domain/app_user.dart';
@@ -56,20 +57,45 @@ class FirebaseAuthRepository implements AuthRepository {
         await cred.user!.reload();
       });
 
+  /// Web OAuth client id from google-services.json, passed in at build time
+  /// by CI (`--dart-define=GOOGLE_WEB_CLIENT_ID=...`). Not a secret.
+  static const _webClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+
+  Future<void>? _googleInit;
+
+  Future<void> _initGoogle() => _googleInit ??= GoogleSignIn.instance.initialize(
+        serverClientId: _webClientId.isEmpty ? null : _webClientId,
+      );
+
   @override
   Future<void> signInWithGoogle() => _guard(() async {
-        // Browser-based Google sign-in handled by Firebase itself; no extra
-        // plugin needed. Requires the app's SHA-1 in Firebase project settings.
-        final provider = GoogleAuthProvider()..setCustomParameters({'prompt': 'select_account'});
-        final cred = await _auth.signInWithProvider(provider);
-        await _ensureUserDoc(cred.user!);
+        // Native Android account picker (Credential Manager). The earlier
+        // browser-redirect flow failed on phones where Chrome partitions
+        // storage ("missing initial state").
+        try {
+          await _initGoogle();
+          final account = await GoogleSignIn.instance.authenticate();
+          final idToken = account.authentication.idToken;
+          if (idToken == null) throw const AuthFailure('google-no-token');
+          final cred = await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+          await _ensureUserDoc(cred.user!);
+        } on GoogleSignInException catch (e) {
+          throw AuthFailure(e.code == GoogleSignInExceptionCode.canceled ? 'canceled' : 'google-${e.code.name}');
+        }
       });
 
   @override
   Future<void> sendPasswordReset(String email) => _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    // Also forget the Google account, so the picker shows next time.
+    try {
+      await _initGoogle();
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {}
+    await _auth.signOut();
+  }
 
   @override
   Future<void> deleteAccount() => _guard(() async {

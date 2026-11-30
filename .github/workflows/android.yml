@@ -77,7 +77,13 @@ jobs:
           } > android/key.properties
 
       - name: Build APK
-        run: flutter build apk --release
+        run: |
+          # Web client id for native Google sign-in (not a secret).
+          WEB_CLIENT_ID=$(python3 tool/web_client_id.py android/app/google-services.json com.kinbo.app)
+          if [ -z "$WEB_CLIENT_ID" ]; then
+            echo "::warning::No web OAuth client in google-services.json; Google sign-in will not work. Enable Google in Firebase Auth and update the secret."
+          fi
+          flutter build apk --release --dart-define=GOOGLE_WEB_CLIENT_ID="$WEB_CLIENT_ID"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
