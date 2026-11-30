@@ -28,7 +28,7 @@ class InsightsScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(s.navInsights)),
       body: stats.when(
         loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(thisMonthStatsProvider)),
+        error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(thisMonthStatsProvider)),
         data: (m) {
           final entries = m.byCategory.entries.where((e) => e.value > 0).toList()..sort((a, b) => b.value.compareTo(a.value));
           final max = entries.isEmpty ? 1 : entries.first.value;

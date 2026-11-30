@@ -28,11 +28,6 @@ class FirestoreListRepository implements ListRepository {
       .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
 
   @override
-  Stream<ShoppingList?> watchList(String listId) => _list(listId)
-      .snapshots(includeMetadataChanges: true)
-      .map((d) => d.exists ? ShoppingList.fromDoc(d) : null);
-
-  @override
   Stream<List<Product>> watchProducts(String listId) => _products(listId)
       .orderBy('sortOrder')
       .snapshots(includeMetadataChanges: true)

@@ -26,7 +26,7 @@ class ActivityScreen extends ConsumerWidget {
         loading: () => const LoadingView(),
         error: (e, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
           const JoinWithCodeCard(),
-          ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(activitiesProvider)),
+          ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(activitiesProvider)),
         ]),
         data: (items) {
           if (items.isEmpty) {

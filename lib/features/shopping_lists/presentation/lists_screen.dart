@@ -54,7 +54,7 @@ class ListsScreen extends ConsumerWidget {
         Expanded(
           child: lists.when(
             loading: () => const LoadingView(),
-            error: (e, _) => ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(myListsProvider)),
+            error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(myListsProvider)),
             data: (all) {
               final shown = all.where(keep).toList();
               if (shown.isEmpty) {

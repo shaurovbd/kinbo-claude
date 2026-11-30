@@ -9,7 +9,6 @@ import 'models.dart';
 /// only listen for errors.
 abstract interface class ListRepository {
   Stream<List<ShoppingList>> watchMyLists(String uid);
-  Stream<ShoppingList?> watchList(String listId);
   Stream<List<Product>> watchProducts(String listId);
   Stream<List<Activity>> watchActivities(String uid, {int limit = 30});
   Stream<MonthlyStats> watchMonthlyStats(String uid, DateTime month);

@@ -19,9 +19,16 @@ final activeListsProvider = Provider<AsyncValue<List<ShoppingList>>>(
   (ref) => ref.watch(myListsProvider).whenData((l) => l.where((x) => !x.archived).toList()),
 );
 
-final listProvider = StreamProvider.family<ShoppingList?, String>(
-  (ref, id) => ref.watch(listRepositoryProvider).watchList(id),
-);
+/// One list, taken from the user's lists query: no extra document listener
+/// (saves reads) and it disappears as soon as the user leaves or is removed.
+final listProvider = Provider.family<AsyncValue<ShoppingList?>, String>((ref, id) {
+  return ref.watch(myListsProvider).whenData((lists) {
+    for (final l in lists) {
+      if (l.id == id) return l;
+    }
+    return null;
+  });
+});
 
 final productsProvider = StreamProvider.family<List<Product>, String>(
   (ref, id) => ref.watch(listRepositoryProvider).watchProducts(id),

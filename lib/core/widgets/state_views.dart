@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 /// Empty state: an icon, one line of title, one line of body, optional action.
@@ -49,17 +50,26 @@ class EmptyState extends StatelessWidget {
 
 /// Friendly error with a retry button.
 class ErrorView extends StatelessWidget {
-  const ErrorView({super.key, required this.message, this.onRetry, this.retryLabel});
+  const ErrorView({super.key, required this.message, this.onRetry, this.retryLabel, this.error});
 
   final String message;
   final VoidCallback? onRetry;
   final String? retryLabel;
+
+  /// The underlying error; a short form is shown so screenshots are useful.
+  final Object? error;
+
+  static String describe(Object error) {
+    final text = error is FirebaseException ? '${error.code}: ${error.message ?? ''}' : '$error';
+    return text.length > 160 ? '${text.substring(0, 160)}…' : text;
+  }
 
   @override
   Widget build(BuildContext context) {
     return EmptyState(
       icon: Icons.cloud_off_outlined,
       title: message,
+      body: error == null ? null : describe(error!),
       action: onRetry == null
           ? null
           : OutlinedButton(onPressed: onRetry, child: Text(retryLabel ?? 'Retry')),

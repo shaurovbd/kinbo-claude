@@ -71,7 +71,7 @@ class HomeScreen extends ConsumerWidget {
               ]),
               ...lists.when(
                 loading: () => [const Padding(padding: EdgeInsets.all(24), child: LoadingView())],
-                error: (e, _) => [ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(myListsProvider))],
+                error: (e, _) => [ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(myListsProvider))],
                 data: (items) => items.isEmpty
                     ? [EmptyState(icon: Icons.checklist_rounded, title: s.noLists, body: s.noListsBody)]
                     : [

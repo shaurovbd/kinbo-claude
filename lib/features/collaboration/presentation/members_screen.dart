@@ -45,7 +45,7 @@ class MembersScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(s.members)),
       body: listAsync.when(
         loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: s.somethingWrong),
+        error: (e, _) => ErrorView(message: s.somethingWrong, error: e),
         data: (list) {
           if (list == null || user == null) return EmptyState(icon: Icons.group_off_outlined, title: s.somethingWrong);
           final isOwner = list.ownerId == user.uid;

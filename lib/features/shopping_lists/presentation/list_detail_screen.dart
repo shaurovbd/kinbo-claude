@@ -31,7 +31,7 @@ class ListDetailScreen extends ConsumerWidget {
 
     return listAsync.when(
       loading: () => const Scaffold(body: LoadingView()),
-      error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(message: s.somethingWrong)),
+      error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(message: s.somethingWrong, error: e)),
       data: (list) {
         if (list == null || user == null) {
           return Scaffold(appBar: AppBar(), body: EmptyState(icon: Icons.search_off, title: s.somethingWrong));
@@ -123,7 +123,7 @@ class _ProductList extends ConsumerWidget {
 
     return products.when(
       loading: () => const LoadingView(),
-      error: (e, _) => ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
+      error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
       data: (all) {
         if (all.isEmpty) {
           return EmptyState(icon: Icons.add_shopping_cart, title: s.emptyListTitle, body: canEdit ? s.emptyListBody : null);
