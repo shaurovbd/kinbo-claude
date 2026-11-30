@@ -51,7 +51,7 @@ def configure_settings() -> None:
 SIGNING_BLOCK = '''
     signingConfigs {
         create("release") {
-            val keyProps = java.util.Properties()
+            val keyProps = Properties()
             val keyFile = rootProject.file("key.properties")
             if (keyFile.exists()) {
                 keyFile.inputStream().use { keyProps.load(it) }
@@ -89,6 +89,9 @@ def configure_app() -> None:
         )
         if n != 1:
             fail("Flutter Gradle plugin line not found in app/build.gradle.kts")
+
+    if "import java.util.Properties" not in text:
+        text = "import java.util.Properties\n\n" + text
 
     if "signingConfigs {" not in text:
         text, n = re.subn(r"(\n\s*buildTypes\s*\{)", SIGNING_BLOCK.rstrip("\n") + r"\n\1", text, count=1)
