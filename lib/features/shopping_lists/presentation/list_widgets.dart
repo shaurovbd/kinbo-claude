@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_controller.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../authentication/presentation/auth_providers.dart';
+import '../domain/models.dart';
+import 'list_providers.dart';
+
+/// Card used on Home and My lists.
+class ShoppingListCard extends ConsumerWidget {
+  const ShoppingListCard({super.key, required this.list});
+
+  final ShoppingList list;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final bn = ref.watch(bnDigitsProvider);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final names = list.memberIds.map((id) => list.memberNames[id] ?? '?').toList();
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.push('/lists/${list.id}'),
+        onLongPress: () => showListActions(context, ref, list),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text(list.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+              if (list.hasPendingWrites) Icon(Icons.cloud_upload_outlined, size: 18, color: scheme.onSurfaceVariant, semanticLabel: s.offlineSaved),
+              Container(
+                margin: const EdgeInsets.only(left: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: list.isShared ? BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(10)) : null,
+                child: Text(list.isShared ? s.shared : s.onlyMe, style: theme.textTheme.labelSmall?.copyWith(color: list.isShared ? scheme.onSecondaryContainer : scheme.onSurfaceVariant)),
+              ),
+              IconButton(
+                tooltip: s.rename,
+                icon: const Icon(Icons.more_vert),
+                onPressed: () => showListActions(context, ref, list),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(right: 8, top: 4, bottom: 10),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(value: list.progress, minHeight: 6, backgroundColor: scheme.outlineVariant),
+              ),
+            ),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${s.progress(formatNumber(list.purchasedCount, bengaliDigits: bn), formatNumber(list.itemCount, bengaliDigits: bn))} · '
+                  '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))}',
+                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ),
+              for (final n in names.take(3))
+                Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: n, size: 24)),
+              const SizedBox(width: 8),
+            ]),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for a name and creates a list. Returns the new id, or null.
+Future<String?> createListFlow(BuildContext context, WidgetRef ref) async {
+  final s = ref.read(stringsProvider);
+  final user = ref.read(currentUserProvider);
+  if (user == null) return null;
+  final name = await askText(context,
+      title: s.newList, label: s.listName, hint: s.listNameHint, confirmLabel: s.create, cancelLabel: s.cancel);
+  if (name == null || !context.mounted) return null;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  return ref.read(listRepositoryProvider).createList(name, user, onError: (_) async {
+    messenger?.showSnackBar(SnackBar(content: Text(s.somethingWrong)));
+  });
+}
+
+/// Bottom sheet with rename / duplicate / archive / delete.
+Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList list) async {
+  final s = ref.read(stringsProvider);
+  final user = ref.read(currentUserProvider);
+  if (user == null) return;
+  final repo = ref.read(listRepositoryProvider);
+  final isOwner = list.ownerId == user.uid;
+  final canEdit = list.canEdit(user.uid);
+
+  final action = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (canEdit) ListTile(leading: const Icon(Icons.edit_outlined), title: Text(s.rename), onTap: () => Navigator.pop(ctx, 'rename')),
+        ListTile(leading: const Icon(Icons.copy_outlined), title: Text(s.duplicate), onTap: () => Navigator.pop(ctx, 'duplicate')),
+        if (canEdit)
+          ListTile(
+            leading: Icon(list.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
+            title: Text(list.archived ? s.unarchive : s.archive),
+            onTap: () => Navigator.pop(ctx, 'archive'),
+          ),
+        if (isOwner)
+          ListTile(
+            leading: Icon(Icons.delete_outline, color: Theme.of(ctx).colorScheme.error),
+            title: Text(s.deleteList, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            onTap: () => Navigator.pop(ctx, 'delete'),
+          ),
+      ]),
+    ),
+  );
+  if (action == null || !context.mounted) return;
+
+  switch (action) {
+    case 'rename':
+      final name = await askText(context,
+          title: s.rename, label: s.listName, initial: list.name, confirmLabel: s.save, cancelLabel: s.cancel);
+      if (name != null && context.mounted) fireAndReport(context, repo.renameList(list, name, user), s.somethingWrong);
+    case 'duplicate':
+      try {
+        final id = await repo.duplicateList(list, s.copyOf(list.name), user);
+        if (context.mounted) context.push('/lists/$id');
+      } catch (_) {
+        if (context.mounted) showMessage(context, s.somethingWrong);
+      }
+    case 'archive':
+      fireAndReport(context, repo.setArchived(list, !list.archived, user), s.somethingWrong);
+    case 'delete':
+      final ok = await confirm(context,
+          title: s.deleteList, body: s.deleteListConfirm(list.name), confirmLabel: s.delete, cancelLabel: s.cancel, destructive: true);
+      if (!ok || !context.mounted) return;
+      final router = GoRouter.of(context);
+      try {
+        await repo.deleteList(list);
+        if (router.canPop()) router.pop();
+      } catch (_) {
+        if (context.mounted) showMessage(context, s.somethingWrong);
+      }
+  }
+}

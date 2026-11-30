@@ -1,0 +1,93 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/l10n/app_strings.dart';
+import '../features/authentication/domain/app_user.dart';
+import '../features/authentication/presentation/auth_providers.dart';
+import '../features/authentication/presentation/auth_screens.dart';
+import '../features/collaboration/presentation/activity_screen.dart';
+import '../features/dashboard/presentation/home_screen.dart';
+import '../features/insights/presentation/insights_screen.dart';
+import '../features/profile/presentation/profile_screen.dart';
+import '../features/shopping_lists/presentation/list_detail_screen.dart';
+import '../features/shopping_lists/presentation/lists_screen.dart';
+
+/// Re-runs GoRouter's redirect whenever sign-in state changes.
+class _AuthListenable extends ChangeNotifier {
+  _AuthListenable(Stream<AppUser?> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+  late final StreamSubscription<AppUser?> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+const _publicPaths = {'/login', '/register', '/forgot-password'};
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final repo = ref.watch(authRepositoryProvider);
+  final refresh = _AuthListenable(repo.authStateChanges());
+  ref.onDispose(refresh.dispose);
+
+  return GoRouter(
+    initialLocation: '/home',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final signedIn = repo.currentUser != null;
+      final public = _publicPaths.contains(state.matchedLocation);
+      if (!signedIn && !public) return '/login';
+      if (signedIn && public) return '/home';
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
+      GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: '/lists/:id',
+        builder: (_, state) => ListDetailScreen(listId: state.pathParameters['id']!),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => _Shell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [GoRoute(path: '/home', builder: (_, __) => const HomeScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/lists', builder: (_, __) => const ListsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/activity', builder: (_, __) => const ActivityScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/insights', builder: (_, __) => const InsightsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen())]),
+        ],
+      ),
+    ],
+  );
+});
+
+class _Shell extends ConsumerWidget {
+  const _Shell({required this.shell});
+  final StatefulNavigationShell shell;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: shell.currentIndex,
+        onDestinationSelected: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: s.navHome),
+          NavigationDestination(icon: const Icon(Icons.checklist_outlined), selectedIcon: const Icon(Icons.checklist), label: s.navLists),
+          NavigationDestination(icon: const Icon(Icons.timeline_outlined), selectedIcon: const Icon(Icons.timeline), label: s.navActivity),
+          NavigationDestination(icon: const Icon(Icons.bar_chart_outlined), selectedIcon: const Icon(Icons.bar_chart), label: s.navInsights),
+          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: s.navProfile),
+        ],
+      ),
+    );
+  }
+}

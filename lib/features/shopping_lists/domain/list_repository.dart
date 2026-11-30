@@ -1,0 +1,28 @@
+import '../../authentication/domain/app_user.dart';
+import 'models.dart';
+
+/// Everything the app does with lists, items, activity and monthly totals.
+///
+/// Write methods return the commit future. Firestore applies the change to
+/// the local cache at once (so the UI updates offline); the future completes
+/// only when the server confirms. Callers should not block the UI on it,
+/// only listen for errors.
+abstract interface class ListRepository {
+  Stream<List<ShoppingList>> watchMyLists(String uid);
+  Stream<ShoppingList?> watchList(String listId);
+  Stream<List<Product>> watchProducts(String listId);
+  Stream<List<Activity>> watchActivities(String uid, {int limit = 30});
+  Stream<MonthlyStats> watchMonthlyStats(String uid, DateTime month);
+
+  /// Returns the new list's id immediately (generated on the device).
+  String createList(String name, AppUser user, {Future<void> Function(Object error)? onError});
+  Future<void> renameList(ShoppingList list, String name, AppUser user);
+  Future<void> setArchived(ShoppingList list, bool archived, AppUser user);
+  Future<void> deleteList(ShoppingList list);
+  Future<String> duplicateList(ShoppingList list, String newName, AppUser user);
+
+  Future<void> addProduct(ShoppingList list, ProductDraft draft, AppUser user);
+  Future<void> updateProduct(ShoppingList list, Product product, ProductDraft draft, AppUser user, {num? actualPrice});
+  Future<void> setPurchased(ShoppingList list, Product product, bool purchased, AppUser user);
+  Future<void> removeProduct(ShoppingList list, Product product, AppUser user);
+}

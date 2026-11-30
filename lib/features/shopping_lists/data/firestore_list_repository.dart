@@ -1,0 +1,398 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../core/utils/formatters.dart';
+import '../../../firebase/firebase_providers.dart';
+import '../../authentication/domain/app_user.dart';
+import '../domain/list_repository.dart';
+import '../domain/models.dart';
+
+/// Firestore implementation for the Spark plan: every multi-document change
+/// goes out as one WriteBatch (all or nothing), and the security rules check
+/// who may write what. See "সার্ভার ছাড়া লেখা" in the Phase 1 document.
+class FirestoreListRepository implements ListRepository {
+  FirestoreListRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _lists => _db.collection(Paths.lists);
+  DocumentReference<Map<String, dynamic>> _list(String id) => _lists.doc(id);
+  CollectionReference<Map<String, dynamic>> _products(String listId) => _list(listId).collection(Paths.products);
+
+  // ---------------------------------------------------------------- reads
+
+  @override
+  Stream<List<ShoppingList>> watchMyLists(String uid) => _lists
+      .where('memberIds', arrayContains: uid)
+      .orderBy('updatedAt', descending: true)
+      .snapshots(includeMetadataChanges: true)
+      .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
+
+  @override
+  Stream<ShoppingList?> watchList(String listId) => _list(listId)
+      .snapshots(includeMetadataChanges: true)
+      .map((d) => d.exists ? ShoppingList.fromDoc(d) : null);
+
+  @override
+  Stream<List<Product>> watchProducts(String listId) => _products(listId)
+      .orderBy('sortOrder')
+      .snapshots(includeMetadataChanges: true)
+      .map((s) => s.docs.map(Product.fromDoc).toList());
+
+  @override
+  Stream<List<Activity>> watchActivities(String uid, {int limit = 30}) => _db
+      .collectionGroup(Paths.activities)
+      .where('memberIds', arrayContains: uid)
+      .orderBy('createdAt', descending: true)
+      .limit(limit)
+      .snapshots()
+      .map((s) => s.docs.map(Activity.fromDoc).toList());
+
+  @override
+  Stream<MonthlyStats> watchMonthlyStats(String uid, DateTime month) => _db
+      .collection(Paths.users)
+      .doc(uid)
+      .collection(Paths.monthlyStats)
+      .doc(monthKey(month))
+      .snapshots()
+      .map((d) => MonthlyStats.fromMap(d.data()));
+
+  // ---------------------------------------------------------------- helpers
+
+  Map<String, dynamic> _touch(AppUser user) => {
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': user.uid,
+      };
+
+  void _logActivity(
+    WriteBatch batch,
+    ShoppingList list,
+    AppUser user,
+    String type, {
+    String productName = '',
+    List<String>? memberIds,
+    String? listName,
+  }) {
+    final ref = _list(list.id).collection(Paths.activities).doc();
+    batch.set(ref, {
+      'type': type,
+      'actorId': user.uid,
+      'actorName': user.displayName,
+      'productName': productName,
+      'listId': list.id,
+      'listName': listName ?? list.name,
+      'memberIds': memberIds ?? list.memberIds,
+      'createdAt': FieldValue.serverTimestamp(),
+      // Firestore TTL policy on this field removes the entry after 90 days.
+      'expireAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 90))),
+    });
+  }
+
+  DocumentReference<Map<String, dynamic>> _expenseRef(String listId, String productId) =>
+      _db.collection(Paths.expenses).doc('${listId}_$productId');
+
+  DocumentReference<Map<String, dynamic>> _statsRef(String uid, DateTime when) =>
+      _db.collection(Paths.users).doc(uid).collection(Paths.monthlyStats).doc(monthKey(when));
+
+  // ---------------------------------------------------------------- lists
+
+  @override
+  String createList(String name, AppUser user, {Future<void> Function(Object error)? onError}) {
+    final ref = _lists.doc();
+    final batch = _db.batch();
+    batch.set(ref, {
+      'name': name.trim(),
+      'ownerId': user.uid,
+      'memberIds': [user.uid],
+      'roles': {user.uid: 'owner'},
+      'memberNames': {user.uid: user.displayName},
+      'status': 'active',
+      'estimatedTotal': 0,
+      'actualTotal': 0,
+      'itemCount': 0,
+      'purchasedCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+      ..._touch(user),
+    });
+    final created = ShoppingList(
+      id: ref.id,
+      name: name.trim(),
+      ownerId: user.uid,
+      memberIds: [user.uid],
+      roles: {user.uid: ListRole.owner},
+      memberNames: {user.uid: user.displayName},
+      archived: false,
+      estimatedTotal: 0,
+      actualTotal: 0,
+      itemCount: 0,
+      purchasedCount: 0,
+    );
+    _logActivity(batch, created, user, 'created_list');
+    batch.commit().catchError((Object e) async {
+      await onError?.call(e);
+    });
+    return ref.id;
+  }
+
+  @override
+  Future<void> renameList(ShoppingList list, String name, AppUser user) =>
+      _list(list.id).update({'name': name.trim(), ..._touch(user)});
+
+  @override
+  Future<void> setArchived(ShoppingList list, bool archived, AppUser user) =>
+      _list(list.id).update({'status': archived ? 'archived' : 'active', ..._touch(user)});
+
+  @override
+  Future<void> deleteList(ShoppingList list) async {
+    for (final sub in [Paths.products, Paths.activities]) {
+      while (true) {
+        final snap = await _list(list.id).collection(sub).limit(200).get();
+        if (snap.docs.isEmpty) break;
+        final batch = _db.batch();
+        for (final d in snap.docs) {
+          batch.delete(d.reference);
+        }
+        await batch.commit();
+        if (snap.docs.length < 200) break;
+      }
+    }
+    await _list(list.id).delete();
+  }
+
+  @override
+  Future<String> duplicateList(ShoppingList list, String newName, AppUser user) async {
+    final products = await _products(list.id).orderBy('sortOrder').get();
+    final ref = _lists.doc();
+    final items = products.docs.map(Product.fromDoc).toList();
+    final estimated = items.fold<num>(0, (sum, p) => sum + (p.estimatedPrice ?? 0));
+    final batch = _db.batch();
+    batch.set(ref, {
+      'name': newName.trim(),
+      'ownerId': user.uid,
+      'memberIds': [user.uid],
+      'roles': {user.uid: 'owner'},
+      'memberNames': {user.uid: user.displayName},
+      'status': 'active',
+      'estimatedTotal': estimated,
+      'actualTotal': 0,
+      'itemCount': items.length,
+      'purchasedCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+      ..._touch(user),
+    });
+    // A batch holds at most 500 writes; lists are far smaller in practice.
+    for (final p in items.take(480)) {
+      batch.set(ref.collection(Paths.products).doc(), {
+        'name': p.name,
+        'nameLower': p.name.toLowerCase(),
+        'quantity': p.quantity,
+        'unit': p.unit,
+        'categoryId': p.categoryId,
+        'estimatedPrice': p.estimatedPrice,
+        'note': p.note,
+        'isPurchased': false,
+        'addedBy': user.uid,
+        'addedByName': user.displayName,
+        'addedAt': FieldValue.serverTimestamp(),
+        'sortOrder': p.sortOrder,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+    return ref.id;
+  }
+
+  // ---------------------------------------------------------------- products
+
+  @override
+  Future<void> addProduct(ShoppingList list, ProductDraft draft, AppUser user) {
+    final ref = _products(list.id).doc();
+    final batch = _db.batch();
+    batch.set(ref, {
+      'name': draft.name.trim(),
+      'nameLower': draft.name.trim().toLowerCase(),
+      'quantity': draft.quantity,
+      'unit': draft.unit,
+      'categoryId': draft.categoryId,
+      'estimatedPrice': draft.estimatedPrice,
+      'note': draft.note,
+      'isPurchased': false,
+      'addedBy': user.uid,
+      'addedByName': user.displayName,
+      'addedAt': FieldValue.serverTimestamp(),
+      'sortOrder': DateTime.now().millisecondsSinceEpoch,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    batch.update(_list(list.id), {
+      'itemCount': FieldValue.increment(1),
+      'estimatedTotal': FieldValue.increment(draft.estimatedPrice ?? 0),
+      ..._touch(user),
+    });
+    _logActivity(batch, list, user, 'added', productName: draft.name.trim());
+    return batch.commit();
+  }
+
+  @override
+  Future<void> updateProduct(ShoppingList list, Product product, ProductDraft draft, AppUser user, {num? actualPrice}) {
+    // The expense record and monthly stats belong to the buyer, so only the
+    // buyer may change what a bought item cost or where it is counted.
+    final isBuyer = product.purchasedBy == user.uid;
+    if (product.isPurchased && !isBuyer) {
+      actualPrice = product.actualPrice;
+      draft = ProductDraft(
+        name: draft.name,
+        quantity: draft.quantity,
+        unit: draft.unit,
+        categoryId: product.categoryId,
+        estimatedPrice: product.estimatedPrice,
+        note: draft.note,
+      );
+    }
+    final batch = _db.batch();
+    batch.update(_products(list.id).doc(product.id), {
+      'name': draft.name.trim(),
+      'nameLower': draft.name.trim().toLowerCase(),
+      'quantity': draft.quantity,
+      'unit': draft.unit,
+      'categoryId': draft.categoryId,
+      'estimatedPrice': draft.estimatedPrice,
+      'note': draft.note,
+      if (product.isPurchased) 'actualPrice': actualPrice,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    final estDelta = (draft.estimatedPrice ?? 0) - (product.estimatedPrice ?? 0);
+    final listChanges = <String, dynamic>{
+      'estimatedTotal': FieldValue.increment(estDelta),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (product.isPurchased && isBuyer) {
+      final oldPrice = product.effectivePrice;
+      final newPrice = actualPrice ?? draft.estimatedPrice ?? 0;
+      final changedCategory = draft.categoryId != product.categoryId;
+      if (newPrice != oldPrice || changedCategory) {
+        final when = product.purchasedAt ?? DateTime.now();
+        listChanges['actualTotal'] = FieldValue.increment(newPrice - oldPrice);
+        batch.update(_expenseRef(list.id, product.id), {'amount': newPrice, 'categoryId': draft.categoryId});
+        final byCategory = <String, dynamic>{
+          if (changedCategory) ...{
+            product.categoryId: FieldValue.increment(-oldPrice),
+            draft.categoryId: FieldValue.increment(newPrice),
+          } else
+            draft.categoryId: FieldValue.increment(newPrice - oldPrice),
+        };
+        batch.set(
+          _statsRef(user.uid, when),
+          {'totalSpent': FieldValue.increment(newPrice - oldPrice), 'byCategory': byCategory},
+          SetOptions(merge: true),
+        );
+      }
+    }
+    batch.update(_list(list.id), listChanges);
+    return batch.commit();
+  }
+
+  @override
+  Future<void> setPurchased(ShoppingList list, Product product, bool purchased, AppUser user) {
+    if (purchased == product.isPurchased) return Future.value();
+    final batch = _db.batch();
+    final productRef = _products(list.id).doc(product.id);
+    final now = DateTime.now();
+
+    if (purchased) {
+      final price = product.effectivePrice;
+      batch.update(productRef, {
+        'isPurchased': true,
+        'purchasedBy': user.uid,
+        'purchasedByName': user.displayName,
+        'purchasedAt': FieldValue.serverTimestamp(),
+        'actualPrice': price,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(_list(list.id), {
+        'purchasedCount': FieldValue.increment(1),
+        'actualTotal': FieldValue.increment(price),
+        ..._touch(user),
+      });
+      batch.set(_expenseRef(list.id, product.id), {
+        'listId': list.id,
+        'productId': product.id,
+        'payerId': user.uid,
+        'amount': price,
+        'categoryId': product.categoryId,
+        'month': monthKey(now),
+        'purchasedAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(
+        _statsRef(user.uid, now),
+        {
+          'totalSpent': FieldValue.increment(price),
+          'byCategory': {product.categoryId: FieldValue.increment(price)},
+          'purchaseCount': FieldValue.increment(1),
+        },
+        SetOptions(merge: true),
+      );
+      _logActivity(batch, list, user, 'bought', productName: product.name);
+    } else {
+      // Undo is only allowed for the buyer (the UI enforces it; rules too),
+      // because the expense record and monthly stats belong to the buyer.
+      final price = product.effectivePrice;
+      final when = product.purchasedAt ?? now;
+      batch.update(productRef, {
+        'isPurchased': false,
+        'purchasedBy': FieldValue.delete(),
+        'purchasedByName': FieldValue.delete(),
+        'purchasedAt': FieldValue.delete(),
+        'actualPrice': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(_list(list.id), {
+        'purchasedCount': FieldValue.increment(-1),
+        'actualTotal': FieldValue.increment(-price),
+        ..._touch(user),
+      });
+      batch.delete(_expenseRef(list.id, product.id));
+      batch.set(
+        _statsRef(user.uid, when),
+        {
+          'totalSpent': FieldValue.increment(-price),
+          'byCategory': {product.categoryId: FieldValue.increment(-price)},
+          'purchaseCount': FieldValue.increment(-1),
+        },
+        SetOptions(merge: true),
+      );
+      _logActivity(batch, list, user, 'unbought', productName: product.name);
+    }
+    return batch.commit();
+  }
+
+  @override
+  Future<void> removeProduct(ShoppingList list, Product product, AppUser user) {
+    final batch = _db.batch();
+    batch.delete(_products(list.id).doc(product.id));
+    final changes = <String, dynamic>{
+      'itemCount': FieldValue.increment(-1),
+      'estimatedTotal': FieldValue.increment(-(product.estimatedPrice ?? 0)),
+      ..._touch(user),
+    };
+    if (product.isPurchased) {
+      changes['purchasedCount'] = FieldValue.increment(-1);
+      changes['actualTotal'] = FieldValue.increment(-product.effectivePrice);
+      // Same ownership rule as undo: the buyer removes their own expense.
+      if (product.purchasedBy == user.uid) {
+        final when = product.purchasedAt ?? DateTime.now();
+        batch.delete(_expenseRef(list.id, product.id));
+        batch.set(
+          _statsRef(user.uid, when),
+          {
+            'totalSpent': FieldValue.increment(-product.effectivePrice),
+            'byCategory': {product.categoryId: FieldValue.increment(-product.effectivePrice)},
+            'purchaseCount': FieldValue.increment(-1),
+          },
+          SetOptions(merge: true),
+        );
+      }
+    }
+    batch.update(_list(list.id), changes);
+    _logActivity(batch, list, user, 'removed', productName: product.name);
+    return batch.commit();
+  }
+}

@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Adjusts the Android project that `flutter create` generates in CI.
+
+The android/ folder is not committed: CI generates it with the Flutter version
+it runs, then this script applies Kinbo's settings:
+
+  * applicationId com.kinbo.app (must match the Firebase Android app)
+  * minSdk at least 23 (Firebase requirement)
+  * Google services Gradle plugin (reads google-services.json)
+  * release signing from android/key.properties when present
+  * app label "Kinbo" and INTERNET permission
+
+It is idempotent: running it twice changes nothing the second time.
+"""
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "android"
+APP_ID = "com.kinbo.app"
+GMS_VERSION = "4.4.2"
+
+
+def fail(msg: str) -> None:
+    print(f"configure_android: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def read(path: pathlib.Path) -> str:
+    if not path.exists():
+        fail(f"missing {path} (did `flutter create` run?)")
+    return path.read_text(encoding="utf-8")
+
+
+def configure_settings() -> None:
+    path = ROOT / "settings.gradle.kts"
+    text = read(path)
+    if "com.google.gms.google-services" not in text:
+        new, n = re.subn(
+            r'(\n(\s*)id\("com\.android\.application"\)[^\n]*)',
+            r'\1\n\2id("com.google.gms.google-services") version "' + GMS_VERSION + r'" apply false',
+            text,
+            count=1,
+        )
+        if n != 1:
+            fail("could not find the Android plugin line in settings.gradle.kts")
+        text = new
+    path.write_text(text, encoding="utf-8")
+
+
+SIGNING_BLOCK = '''
+    signingConfigs {
+        create("release") {
+            val keyProps = java.util.Properties()
+            val keyFile = rootProject.file("key.properties")
+            if (keyFile.exists()) {
+                keyFile.inputStream().use { keyProps.load(it) }
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+'''
+
+
+def configure_app() -> None:
+    path = ROOT / "app" / "build.gradle.kts"
+    text = read(path)
+
+    text, n = re.subn(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{APP_ID}"', text)
+    if n == 0:
+        fail("applicationId not found in app/build.gradle.kts")
+
+    text = re.sub(
+        r"minSdk\s*=\s*flutter\.minSdkVersion(?!\s*,)",
+        "minSdk = maxOf(flutter.minSdkVersion, 23)",
+        text,
+    )
+
+    if 'id("com.google.gms.google-services")' not in text:
+        text, n = re.subn(
+            r'(\n(\s*)id\("dev\.flutter\.flutter-gradle-plugin"\))',
+            r'\1\n\2id("com.google.gms.google-services")',
+            text,
+            count=1,
+        )
+        if n != 1:
+            fail("Flutter Gradle plugin line not found in app/build.gradle.kts")
+
+    if "signingConfigs {" not in text:
+        text, n = re.subn(r"(\n\s*buildTypes\s*\{)", SIGNING_BLOCK.rstrip("\n") + r"\n\1", text, count=1)
+        if n != 1:
+            fail("buildTypes block not found in app/build.gradle.kts")
+
+    text = text.replace(
+        'signingConfig = signingConfigs.getByName("debug")',
+        'signingConfig = if (rootProject.file("key.properties").exists()) '
+        'signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+    )
+    path.write_text(text, encoding="utf-8")
+
+
+def configure_manifest() -> None:
+    path = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+    text = read(path)
+    text = re.sub(r'android:label="[^"]*"', 'android:label="Kinbo"', text, count=1)
+    if "android.permission.INTERNET" not in text:
+        text = text.replace(
+            "<application",
+            '<uses-permission android:name="android.permission.INTERNET"/>\n    <application',
+            1,
+        )
+    path.write_text(text, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    configure_settings()
+    configure_app()
+    configure_manifest()
+    print("configure_android: done")

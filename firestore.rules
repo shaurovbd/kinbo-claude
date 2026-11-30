@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// Kinbo security rules (Spark plan: no Cloud Functions, so these rules are the
+// only guard). Batched writes are checked with getAfter() where a list and
+// its sub-documents are written together.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function listPath(id) { return /databases/$(db)/documents/shoppingLists/$(id); }
+    function roleBefore(id) { return get(listPath(id)).data.roles.get(me(), null); }
+    function roleAfter(id) {
+      return existsAfter(listPath(id)) ? getAfter(listPath(id)).data.roles.get(me(), null) : null;
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'joinCode']; }
+
+    // ---- Personal data: profile, monthly stats, budgets, categories
+    match /users/{uid} {
+      allow read, write: if signedIn() && me() == uid;
+      match /{document=**} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+    }
+
+    // ---- Invites (Phase 6): readable by code only, created by the list owner
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && get(listPath(request.resource.data.listId)).data.ownerId == me();
+      allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    // ---- Shopping lists
+    match /shoppingLists/{listId} {
+      allow read: if signedIn() && me() in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == me()
+        && request.resource.data.memberIds == [me()]
+        && request.resource.data.roles == {(me()): 'owner'}
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80;
+
+      // Ordinary edits (name, status, totals) by owner/editor; membership untouched.
+      allow update: if signedIn()
+        && resource.data.roles.get(me(), null) in ['owner', 'editor']
+        && !changed().hasAny(membership());
+
+      // Join with a valid invite code (Phase 6).
+      allow update: if signedIn() && !(me() in resource.data.memberIds)
+        && changed().hasOnly(['memberIds', 'roles', 'memberNames', 'joinCode'])
+        && request.resource.data.memberIds == resource.data.memberIds.concat([me()])
+        && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.listId == listId
+        && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt > request.time
+        && request.resource.data.roles[me()] == get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.role;
+
+      // Leave a list (not the owner).
+      allow update: if signedIn()
+        && resource.data.roles.get(me(), null) in ['editor', 'viewer']
+        && changed().hasOnly(['memberIds', 'roles', 'memberNames'])
+        && request.resource.data.memberIds == resource.data.memberIds.removeAll([me()]);
+
+      // The owner manages members, roles and ownership.
+      allow update: if signedIn() && resource.data.roles.get(me(), null) == 'owner';
+      allow delete: if signedIn() && resource.data.roles.get(me(), null) == 'owner';
+
+      match /products/{pid} {
+        allow read: if signedIn() && roleBefore(listId) != null;
+        allow create, update: if signedIn()
+          && roleAfter(listId) in ['owner', 'editor']
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 100
+          && (!('estimatedPrice' in request.resource.data) || request.resource.data.estimatedPrice == null
+              || (request.resource.data.estimatedPrice is number && request.resource.data.estimatedPrice >= 0));
+        allow delete: if signedIn() && roleBefore(listId) in ['owner', 'editor'];
+      }
+
+      match /activities/{aid} {
+        allow read: if signedIn() && me() in resource.data.memberIds;
+        allow create: if signedIn()
+          && roleAfter(listId) != null
+          && request.resource.data.actorId == me()
+          && request.resource.data.listId == listId
+          && request.resource.data.memberIds == getAfter(listPath(listId)).data.memberIds;
+        allow update: if false;
+        allow delete: if signedIn() && roleBefore(listId) == 'owner';
+      }
+    }
+
+    // Activity feed across lists (collection-group query).
+    match /{path=**}/activities/{aid} {
+      allow read: if signedIn() && me() in resource.data.memberIds;
+    }
+
+    // ---- Expenses: one per bought item, owned by the buyer
+    match /expenses/{eid} {
+      allow read, delete: if signedIn() && resource.data.payerId == me();
+      allow create, update: if signedIn()
+        && request.resource.data.payerId == me()
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0;
+    }
+
+    // ---- Shared barcode catalog (Phase 8)
+    match /catalog/{barcode} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == me();
+    }
+  }
+}

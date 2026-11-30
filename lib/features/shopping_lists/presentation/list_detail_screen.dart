@@ -1,0 +1,358 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/constants/catalog.dart';
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/locale_controller.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/feedback.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../authentication/domain/app_user.dart';
+import '../../authentication/presentation/auth_providers.dart';
+import '../domain/models.dart';
+import '../domain/quick_parser.dart';
+import 'list_providers.dart';
+import 'list_widgets.dart';
+import 'product_editor.dart';
+
+final _categoryFilterProvider = StateProvider.autoDispose.family<String?, String>((ref, listId) => null);
+
+class ListDetailScreen extends ConsumerWidget {
+  const ListDetailScreen({super.key, required this.listId});
+
+  final String listId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final listAsync = ref.watch(listProvider(listId));
+    final user = ref.watch(currentUserProvider);
+
+    return listAsync.when(
+      loading: () => const Scaffold(body: LoadingView()),
+      error: (e, _) => Scaffold(appBar: AppBar(), body: ErrorView(message: s.somethingWrong)),
+      data: (list) {
+        if (list == null || user == null) {
+          return Scaffold(appBar: AppBar(), body: EmptyState(icon: Icons.search_off, title: s.somethingWrong));
+        }
+        final canEdit = list.canEdit(user.uid);
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            actions: [
+              if (list.isShared)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Row(children: [
+                    for (final id in list.memberIds.take(3))
+                      Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: list.memberNames[id] ?? '?', size: 26)),
+                  ]),
+                ),
+              IconButton(icon: const Icon(Icons.more_vert), tooltip: s.rename, onPressed: () => showListActions(context, ref, list)),
+            ],
+          ),
+          body: Column(children: [
+            _Summary(list: list),
+            Expanded(child: _ProductList(list: list, user: user, canEdit: canEdit)),
+            if (canEdit) _AddBar(list: list, user: user),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _Summary extends ConsumerWidget {
+  const _Summary({required this.list});
+  final ShoppingList list;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final bn = ref.watch(bnDigitsProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    return Material(
+      color: scheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Expanded(
+              child: Text(
+                s.progress(formatNumber(list.purchasedCount, bengaliDigits: bn), formatNumber(list.itemCount, bengaliDigits: bn)),
+                style: style,
+              ),
+            ),
+            Text(
+              '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))} · ${s.spent(formatTaka(list.actualTotal, bengaliDigits: bn))}',
+              style: style,
+            ),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(value: list.progress, minHeight: 6, backgroundColor: scheme.outlineVariant),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ProductList extends ConsumerWidget {
+  const _ProductList({required this.list, required this.user, required this.canEdit});
+
+  final ShoppingList list;
+  final AppUser user;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final bn = ref.watch(settingsProvider).languageCode == 'bn';
+    final products = ref.watch(productsProvider(list.id));
+    final filter = ref.watch(_categoryFilterProvider(list.id));
+
+    return products.when(
+      loading: () => const LoadingView(),
+      error: (e, _) => ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
+      data: (all) {
+        if (all.isEmpty) {
+          return EmptyState(icon: Icons.add_shopping_cart, title: s.emptyListTitle, body: canEdit ? s.emptyListBody : null);
+        }
+        final usedCategories = {for (final p in all) p.categoryId}.toList();
+        final shown = filter == null ? all : all.where((p) => p.categoryId == filter).toList();
+        final pending = shown.where((p) => !p.isPurchased).toList();
+        final done = shown.where((p) => p.isPurchased).toList()
+          ..sort((a, b) => (b.purchasedAt ?? DateTime(2100)).compareTo(a.purchasedAt ?? DateTime(2100)));
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            if (usedCategories.length > 1)
+              SizedBox(
+                height: 44,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(bn ? 'সব' : 'All'),
+                      selected: filter == null,
+                      onSelected: (_) => ref.read(_categoryFilterProvider(list.id).notifier).state = null,
+                    ),
+                  ),
+                  for (final c in usedCategories)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(Catalog.category(c).label(bn)),
+                        selected: filter == c,
+                        onSelected: (_) => ref.read(_categoryFilterProvider(list.id).notifier).state = c,
+                      ),
+                    ),
+                ]),
+              ),
+            if (pending.isNotEmpty) _SectionTitle(s.remaining),
+            for (final p in pending) _ProductRow(list: list, product: p, user: user, canEdit: canEdit),
+            if (done.isNotEmpty) _SectionTitle(s.bought),
+            for (final p in done) _ProductRow(list: list, product: p, user: user, canEdit: canEdit),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 6),
+        child: Text(text,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      );
+}
+
+class _ProductRow extends ConsumerWidget {
+  const _ProductRow({required this.list, required this.product, required this.user, required this.canEdit});
+
+  final ShoppingList list;
+  final Product product;
+  final AppUser user;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final bnText = ref.watch(settingsProvider).languageCode == 'bn';
+    final bn = ref.watch(bnDigitsProvider);
+    final repo = ref.read(listRepositoryProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final p = product;
+    final isBuyer = p.purchasedBy == user.uid;
+    final canToggle = canEdit && (!p.isPurchased || isBuyer);
+
+    final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}';
+    final meta = p.isPurchased
+        ? '$qty · ${s.boughtBy(p.purchasedByName ?? '')}'
+        : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(p.addedByName)}' : ''}';
+    final price = p.isPurchased ? p.effectivePrice : p.estimatedPrice;
+
+    Future<void> toggle() async {
+      if (!canToggle) {
+        if (p.isPurchased) showMessage(context, s.onlyBuyerCanUndo);
+        return;
+      }
+      fireAndReport(context, repo.setPurchased(list, p, !p.isPurchased, user), s.somethingWrong);
+    }
+
+    Future<void> edit() async {
+      if (!canEdit) return;
+      final result = await showProductEditor(
+        context,
+        product: p,
+        priceLocked: p.isPurchased && !isBuyer,
+        canRemove: !p.isPurchased || isBuyer,
+      );
+      if (result == null || !context.mounted) return;
+      if (result.remove) {
+        fireAndReport(context, repo.removeProduct(list, p, user), s.somethingWrong);
+        showMessage(context, s.removed);
+      } else if (result.draft != null) {
+        fireAndReport(context, repo.updateProduct(list, p, result.draft!, user, actualPrice: result.actualPrice), s.somethingWrong);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: p.isPurchased ? scheme.surfaceContainerHighest.withValues(alpha: 0.5) : scheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: p.isPurchased ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: edit,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 12, 6),
+            child: Row(children: [
+              IconButton(
+                onPressed: toggle,
+                tooltip: p.isPurchased ? s.unmarkBought(p.name) : s.markBought(p.name),
+                icon: Icon(
+                  p.isPurchased ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                  color: p.isPurchased ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(
+                    p.name,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: p.isPurchased ? FontWeight.w400 : FontWeight.w600,
+                      decoration: p.isPurchased ? TextDecoration.lineThrough : null,
+                      color: p.isPurchased ? scheme.onSurfaceVariant : scheme.onSurface,
+                    ),
+                  ),
+                  Text(meta, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ]),
+              ),
+              if (p.hasPendingWrites)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Icon(Icons.cloud_upload_outlined, size: 16, color: scheme.onSurfaceVariant, semanticLabel: s.offlineSaved),
+                ),
+              if (price != null && price > 0)
+                Text(formatTaka(price, bengaliDigits: bn), style: const TextStyle(fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom input: type "২ কেজি চাল" and press enter.
+class _AddBar extends ConsumerStatefulWidget {
+  const _AddBar({required this.list, required this.user});
+  final ShoppingList list;
+  final AppUser user;
+
+  @override
+  ConsumerState<_AddBar> createState() => _AddBarState();
+}
+
+class _AddBarState extends ConsumerState<_AddBar> {
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+    final s = ref.read(stringsProvider);
+    final draft = QuickParser.parse(text);
+    final existing = ref.read(productsProvider(widget.list.id)).valueOrNull ?? const <Product>[];
+    final duplicate = existing.any((p) => !p.isPurchased && p.name.trim().toLowerCase() == draft.name.trim().toLowerCase());
+    if (duplicate) {
+      final ok = await confirm(context,
+          title: draft.name, body: s.possibleDuplicate, confirmLabel: s.addAnyway, cancelLabel: s.cancel);
+      if (!ok || !mounted) return;
+    }
+    fireAndReport(context, ref.read(listRepositoryProvider).addProduct(widget.list, draft, widget.user), s.somethingWrong);
+    _controller.clear();
+    _focus.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.s;
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          child: Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  hintText: s.addProductHint,
+                  fillColor: Theme.of(context).scaffoldBackgroundColor,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: scheme.onPrimaryContainer,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(52, 52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              tooltip: s.addProductHint,
+              onPressed: _submit,
+              icon: const Icon(Icons.add),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,176 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'locale_controller.dart';
+
+/// All user-facing text, in Bangla (default) and English.
+///
+/// A hand-written class instead of ARB code generation keeps the build free
+/// of generated files; every string still lives in exactly one place.
+class AppStrings {
+  const AppStrings(this.bn);
+
+  /// True when the app language is Bangla.
+  final bool bn;
+
+  String t(String bangla, String english) => bn ? bangla : english;
+
+  // General
+  String get appName => 'Kinbo';
+  String get tagline => t('সবাই মিলে বাজার, এক লিস্টে', 'Shop together, one list');
+  String get cancel => t('বাতিল', 'Cancel');
+  String get save => t('সংরক্ষণ', 'Save');
+  String get delete => t('মুছুন', 'Delete');
+  String get retry => t('আবার চেষ্টা করুন', 'Try again');
+  String get somethingWrong => t('কিছু একটা সমস্যা হয়েছে।', 'Something went wrong.');
+  String get offlineSaved => t('অফলাইনে সংরক্ষিত, নেট এলে সিঙ্ক হবে', 'Saved offline, will sync when online');
+
+  // Navigation
+  String get navHome => t('হোম', 'Home');
+  String get navLists => t('আমার লিস্ট', 'My lists');
+  String get navActivity => t('অ্যাক্টিভিটি', 'Activity');
+  String get navInsights => t('ইনসাইট', 'Insights');
+  String get navProfile => t('প্রোফাইল', 'Profile');
+
+  // Auth
+  String get email => t('ইমেইল', 'Email');
+  String get password => t('পাসওয়ার্ড', 'Password');
+  String get name => t('নাম', 'Name');
+  String get login => t('লগইন', 'Log in');
+  String get register => t('রেজিস্টার করুন', 'Sign up');
+  String get createAccount => t('অ্যাকাউন্ট খুলুন', 'Create account');
+  String get forgotPassword => t('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?');
+  String get resetPassword => t('পাসওয়ার্ড রিসেট', 'Reset password');
+  String get sendResetLink => t('রিসেট লিংক পাঠান', 'Send reset link');
+  String get resetSent => t('ইমেইলে রিসেট লিংক পাঠানো হয়েছে।', 'Reset link sent to your email.');
+  String get or => t('অথবা', 'or');
+  String get continueWithGoogle => t('Google দিয়ে চালিয়ে যান', 'Continue with Google');
+  String get noAccount => t('অ্যাকাউন্ট নেই?', "Don't have an account?");
+  String get haveAccount => t('অ্যাকাউন্ট আছে?', 'Already have an account?');
+  String get invalidEmail => t('সঠিক ইমেইল দিন', 'Enter a valid email');
+  String get shortPassword => t('পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে', 'Password must be at least 6 characters');
+  String get nameRequired => t('নাম লিখুন', 'Enter your name');
+
+  String authError(String code) => switch (code) {
+        'invalid-credential' || 'wrong-password' || 'user-not-found' =>
+          t('ইমেইল বা পাসওয়ার্ড ভুল।', 'Wrong email or password.'),
+        'email-already-in-use' => t('এই ইমেইলে আগেই অ্যাকাউন্ট আছে।', 'An account already exists for this email.'),
+        'weak-password' => shortPassword,
+        'invalid-email' => invalidEmail,
+        'network-request-failed' => t('ইন্টারনেট সংযোগ নেই।', 'No internet connection.'),
+        'too-many-requests' => t('অনেকবার চেষ্টা হয়েছে, একটু পরে আবার করুন।', 'Too many attempts, try again later.'),
+        'requires-recent-login' =>
+          t('নিরাপত্তার জন্য আবার লগইন করে চেষ্টা করুন।', 'For security, log in again and retry.'),
+        'web-context-canceled' || 'canceled' => t('লগইন বাতিল হয়েছে।', 'Sign-in was cancelled.'),
+        _ => somethingWrong,
+      };
+
+  // Home
+  String greeting(int hour) {
+    if (hour < 12) return t('শুভ সকাল', 'Good morning');
+    if (hour < 17) return t('শুভ দুপুর', 'Good afternoon');
+    return t('শুভ সন্ধ্যা', 'Good evening');
+  }
+
+  String monthSpend(String month) => t('$month মাসের খরচ', 'Spent in $month');
+  String get details => t('বিস্তারিত →', 'Details →');
+  String get activeLists => t('সক্রিয় লিস্ট', 'Active lists');
+  String get seeAll => t('সব দেখুন', 'See all');
+  String get quickAddHint => t('যেমন: ২ কেজি চাল', 'e.g. 2 kg rice');
+  String get quickAddNoList => t('আগে একটা লিস্ট বানান', 'Create a list first');
+  String addedTo(String list) => t('"$list"-এ যোগ হয়েছে', 'Added to "$list"');
+
+  // Lists
+  String get newList => t('নতুন লিস্ট', 'New list');
+  String get listName => t('লিস্টের নাম', 'List name');
+  String get listNameHint => t('যেমন: সাপ্তাহিক বাজার', 'e.g. Weekly groceries');
+  String get create => t('তৈরি করুন', 'Create');
+  String get rename => t('নাম বদলান', 'Rename');
+  String get duplicate => t('কপি করুন', 'Duplicate');
+  String get archive => t('আর্কাইভ', 'Archive');
+  String get unarchive => t('আবার সক্রিয় করুন', 'Restore');
+  String get deleteList => t('লিস্ট মুছুন', 'Delete list');
+  String deleteListConfirm(String n) =>
+      t('"$n" লিস্ট ও এর সব পণ্য মুছে যাবে। এটা ফেরানো যাবে না।', '"$n" and all its items will be deleted. This cannot be undone.');
+  String get filterActive => t('সক্রিয়', 'Active');
+  String get filterShared => t('শেয়ার্ড', 'Shared');
+  String get filterArchived => t('আর্কাইভ', 'Archived');
+  String get shared => t('শেয়ার্ড', 'Shared');
+  String get onlyMe => t('শুধু আমার', 'Only me');
+  String get noLists => t('এখনো কোনো লিস্ট নেই', 'No lists yet');
+  String get noListsBody => t('প্রথম বাজারের লিস্ট বানিয়ে শুরু করুন।', 'Start by creating your first shopping list.');
+  String progress(String done, String total) => t('$total-টির মধ্যে $done-টি কেনা', '$done of $total bought');
+  String estimated(String amount) => t('আনুমানিক $amount', 'Est. $amount');
+  String spent(String amount) => t('খরচ $amount', 'Spent $amount');
+  String copyOf(String n) => t('$n (কপি)', '$n (copy)');
+
+  // Products
+  String get remaining => t('বাকি আছে', 'To buy');
+  String get bought => t('কেনা হয়েছে', 'Bought');
+  String get addProductHint => t('পণ্য যোগ করুন…', 'Add an item…');
+  String get emptyListTitle => t('লিস্ট খালি', 'This list is empty');
+  String get emptyListBody => t('নিচের ঘরে পণ্যের নাম লিখে যোগ করুন।', 'Type an item name below to add it.');
+  String addedBy(String n) => t('যোগ: $n', 'Added by $n');
+  String boughtBy(String n) => t('কিনেছে: $n', 'Bought by $n');
+  String markBought(String n) => t('কেনা হয়েছে: $n', 'Mark bought: $n');
+  String unmarkBought(String n) => t('কেনা বাতিল: $n', 'Unmark: $n');
+  String get onlyBuyerCanUndo => t('যিনি কিনেছেন শুধু তিনিই এটা বাতিল করতে পারবেন।', 'Only the buyer can undo this.');
+  String get editProduct => t('পণ্য এডিট', 'Edit item');
+  String get productName => t('পণ্যের নাম', 'Item name');
+  String get quantity => t('পরিমাণ', 'Quantity');
+  String get unit => t('একক', 'Unit');
+  String get estimatedPrice => t('আনুমানিক দাম (৳)', 'Estimated price (৳)');
+  String get actualPrice => t('আসল দাম (৳)', 'Actual price (৳)');
+  String get category => t('ক্যাটাগরি', 'Category');
+  String get note => t('নোট', 'Note');
+  String get removeProduct => t('পণ্য মুছুন', 'Remove item');
+  String get undo => t('ফেরান', 'Undo');
+  String get removed => t('মুছে ফেলা হয়েছে', 'Removed');
+  String get possibleDuplicate => t('এই নামে পণ্য আগেই লিস্টে আছে।', 'An item with this name is already on the list.');
+  String get addAnyway => t('তবুও যোগ করুন', 'Add anyway');
+
+  // Activity
+  String get activityEmpty => t('এখনো কোনো অ্যাক্টিভিটি নেই', 'No activity yet');
+  String get today => t('আজ', 'Today');
+  String get yesterday => t('গতকাল', 'Yesterday');
+  String get earlier => t('আগে', 'Earlier');
+  String activityText(String type, String product) => switch (type) {
+        'added' => t('$product যোগ করেছে', 'added $product'),
+        'bought' => t('$product কিনেছে', 'bought $product'),
+        'unbought' => t('$product কেনা বাতিল করেছে', 'unmarked $product'),
+        'removed' => t('$product মুছেছে', 'removed $product'),
+        'created_list' => t('লিস্টটি তৈরি করেছে', 'created the list'),
+        _ => product,
+      };
+
+  // Insights
+  String get totalSpent => t('মোট খরচ', 'Total spent');
+  String get byCategory => t('ক্যাটাগরি অনুযায়ী', 'By category');
+  String get noSpendYet => t('এই মাসে এখনো কোনো খরচ নেই।', 'No spending this month yet.');
+  String purchases(String n) => t('$n-টি কেনাকাটা', '$n purchases');
+
+  // Profile
+  String get language => t('ভাষা', 'Language');
+  String get theme => t('থিম', 'Theme');
+  String get themeSystem => t('ফোনের মতো', 'System');
+  String get themeLight => t('লাইট', 'Light');
+  String get themeDark => t('ডার্ক', 'Dark');
+  String get bengaliDigits => t('বাংলা সংখ্যা (১২৩)', 'Bengali digits (১২৩)');
+  String get logout => t('লগআউট', 'Log out');
+  String get deleteAccount => t('অ্যাকাউন্ট মুছে ফেলুন', 'Delete account');
+  String get deleteAccountConfirm => t(
+        'আপনার অ্যাকাউন্ট, নিজের লিস্ট ও খরচের হিসাব মুছে যাবে। শেয়ার্ড লিস্ট থেকে আপনাকে সরানো হবে। এটা ফেরানো যাবে না।',
+        'Your account, your own lists and expense history will be deleted. You will be removed from shared lists. This cannot be undone.',
+      );
+  String get version => 'Kinbo 0.1.0';
+}
+
+/// Strings for the current language.
+final stringsProvider = Provider<AppStrings>((ref) {
+  final locale = ref.watch(localeProvider);
+  return AppStrings(locale.languageCode == 'bn');
+});
+
+extension StringsX on WidgetRef {
+  AppStrings get s => watch(stringsProvider);
+}
