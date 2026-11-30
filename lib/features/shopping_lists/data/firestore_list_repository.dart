@@ -42,15 +42,6 @@ class FirestoreListRepository implements ListRepository {
       .snapshots()
       .map((s) => s.docs.map(Activity.fromDoc).toList());
 
-  @override
-  Stream<MonthlyStats> watchMonthlyStats(String uid, DateTime month) => _db
-      .collection(Paths.users)
-      .doc(uid)
-      .collection(Paths.monthlyStats)
-      .doc(monthKey(month))
-      .snapshots()
-      .map((d) => MonthlyStats.fromMap(d.data()));
-
   // ---------------------------------------------------------------- helpers
 
   Map<String, dynamic> _touch(AppUser user) => {
@@ -272,7 +263,7 @@ class FirestoreListRepository implements ListRepository {
       if (newPrice != oldPrice || changedCategory) {
         final when = product.purchasedAt ?? DateTime.now();
         listChanges['actualTotal'] = FieldValue.increment(newPrice - oldPrice);
-        batch.update(_expenseRef(list.id, product.id), {'amount': newPrice, 'categoryId': draft.categoryId});
+        batch.update(_expenseRef(list.id, product.id), {'amount': newPrice, 'categoryId': draft.categoryId, 'productName': draft.name.trim()});
         final byCategory = <String, dynamic>{
           if (changedCategory) ...{
             product.categoryId: FieldValue.increment(-oldPrice),
@@ -316,6 +307,8 @@ class FirestoreListRepository implements ListRepository {
       batch.set(_expenseRef(list.id, product.id), {
         'listId': list.id,
         'productId': product.id,
+        'productName': product.name,
+        'listName': list.name,
         'payerId': user.uid,
         'amount': price,
         'categoryId': product.categoryId,

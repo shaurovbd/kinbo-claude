@@ -39,9 +39,3 @@ final activitiesProvider = StreamProvider<List<Activity>>((ref) {
   if (user == null) return const Stream.empty();
   return ref.watch(listRepositoryProvider).watchActivities(user.uid);
 });
-
-final thisMonthStatsProvider = StreamProvider<MonthlyStats>((ref) {
-  final user = ref.watch(currentUserProvider);
-  if (user == null) return const Stream.empty();
-  return ref.watch(listRepositoryProvider).watchMonthlyStats(user.uid, DateTime.now());
-});

@@ -184,6 +184,22 @@ class AppStrings {
   String get totalSpent => t('মোট খরচ', 'Total spent');
   String get byCategory => t('ক্যাটাগরি অনুযায়ী', 'By category');
   String get noSpendYet => t('এই মাসে এখনো কোনো খরচ নেই।', 'No spending this month yet.');
+  String get previousMonth => t('আগের মাস', 'Previous month');
+  String get nextMonth => t('পরের মাস', 'Next month');
+  String get setBudget => t('বাজেট ঠিক করুন', 'Set budget');
+  String get editBudget => t('বাজেট বদলান', 'Edit budget');
+  String get monthlyBudget => t('মাসিক বাজেট', 'Monthly budget');
+  String get budgetAmount => t('বাজেট (৳), মুছতে খালি রাখুন', 'Budget (৳), leave empty to remove');
+  String budgetLeft(String amount) => t('বাকি $amount', '$amount left');
+  String get budgetUsedAll => t('বাজেট শেষ', 'Budget used up');
+  String budgetNear(String pct) => t('বাজেটের $pct% খরচ হয়ে গেছে', '$pct% of the budget is spent');
+  String budgetOver(String amount) => t('বাজেটের চেয়ে $amount বেশি খরচ হয়েছে', '$amount over budget');
+  String budgetHint(String amount) =>
+      t('গত মাসগুলোর গড় খরচ প্রায় $amount। এর কাছাকাছি একটা বাজেট ঠিক করবেন?', 'You usually spend about $amount. Set a budget near that?');
+  String moreThanLastMonth(String amount) => t('গত মাসের চেয়ে $amount বেশি', '$amount more than last month');
+  String lessThanLastMonth(String amount) => t('গত মাসের চেয়ে $amount কম', '$amount less than last month');
+  String get lastSixMonths => t('গত ৬ মাস', 'Last 6 months');
+  String get expenseHistory => t('কেনাকাটার তালিকা', 'Purchases');
   String purchases(String n) => t('$n-টি কেনাকাটা', '$n purchases');
 
   // Profile

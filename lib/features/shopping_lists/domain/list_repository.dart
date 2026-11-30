@@ -11,7 +11,6 @@ abstract interface class ListRepository {
   Stream<List<ShoppingList>> watchMyLists(String uid);
   Stream<List<Product>> watchProducts(String listId);
   Stream<List<Activity>> watchActivities(String uid, {int limit = 30});
-  Stream<MonthlyStats> watchMonthlyStats(String uid, DateTime month);
 
   /// Returns the new list's id immediately (generated on the device).
   String createList(String name, AppUser user, {Future<void> Function(Object error)? onError});

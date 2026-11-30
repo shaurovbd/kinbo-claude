@@ -10,6 +10,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../insights/presentation/insights_providers.dart';
 import '../../shopping_lists/domain/quick_parser.dart';
 import '../../shopping_lists/presentation/list_providers.dart';
 import '../../shopping_lists/presentation/list_widgets.dart';
@@ -95,8 +96,12 @@ class _SpendCard extends ConsumerWidget {
     final s = ref.s;
     final bn = ref.watch(bnDigitsProvider);
     final lang = ref.watch(settingsProvider).languageCode;
-    final stats = ref.watch(thisMonthStatsProvider).valueOrNull;
-    final month = DateFormat('MMMM', lang).format(DateTime.now());
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month);
+    final stats = ref.watch(monthStatsProvider(thisMonth)).valueOrNull;
+    final budget = ref.watch(budgetProvider(thisMonth)).valueOrNull;
+    final usage = stats == null || budget == null ? null : budgetUsage(stats, budget);
+    final month = DateFormat('MMMM', lang).format(now);
     return Material(
       color: AppColors.brand,
       borderRadius: BorderRadius.circular(20),
@@ -115,9 +120,25 @@ class _SpendCard extends ConsumerWidget {
               formatTaka(stats?.totalSpent ?? 0, bengaliDigits: bn),
               style: const TextStyle(color: AppColors.onBrand, fontSize: 34, fontWeight: FontWeight.w700, height: 1.2),
             ),
-            const SizedBox(height: 4),
+            if (usage != null) ...[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: usage.clamp(0, 1).toDouble(),
+                  minHeight: 8,
+                  color: AppColors.onBrand,
+                  backgroundColor: AppColors.onBrand.withValues(alpha: 0.18),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
             Text(
-              s.purchases(formatNumber(stats?.purchaseCount ?? 0, bengaliDigits: bn)),
+              usage == null
+                  ? s.purchases(formatNumber(stats?.purchaseCount ?? 0, bengaliDigits: bn))
+                  : '${s.monthlyBudget} ${formatTaka(budget!.amount!, bengaliDigits: bn)} · '
+                      '${formatNumber((usage * 100).round(), bengaliDigits: bn)}% · '
+                      '${usage < 1 ? s.budgetLeft(formatTaka(budget.amount! - stats!.totalSpent, bengaliDigits: bn)) : s.budgetUsedAll}',
               style: const TextStyle(color: AppColors.onBrand, fontSize: 13),
             ),
           ]),
