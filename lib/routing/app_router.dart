@@ -9,6 +9,7 @@ import '../features/authentication/domain/app_user.dart';
 import '../features/authentication/presentation/auth_providers.dart';
 import '../features/authentication/presentation/auth_screens.dart';
 import '../features/collaboration/presentation/activity_screen.dart';
+import '../features/collaboration/presentation/members_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/insights/presentation/insights_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
@@ -53,6 +54,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/lists/:id',
         builder: (_, state) => ListDetailScreen(listId: state.pathParameters['id']!),
+        routes: [
+          GoRoute(path: 'members', builder: (_, state) => MembersScreen(listId: state.pathParameters['id']!)),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _Shell(shell: shell),

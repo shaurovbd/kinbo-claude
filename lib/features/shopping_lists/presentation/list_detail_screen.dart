@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/catalog.dart';
 import '../../../core/l10n/app_strings.dart';
@@ -40,14 +41,20 @@ class ListDetailScreen extends ConsumerWidget {
           appBar: AppBar(
             title: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
-              if (list.isShared)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => context.push('/lists/${list.id}/members'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                   child: Row(children: [
-                    for (final id in list.memberIds.take(3))
-                      Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: list.memberNames[id] ?? '?', size: 26)),
+                    if (list.isShared)
+                      for (final id in list.memberIds.take(3))
+                        Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: list.memberNames[id] ?? '?', size: 26))
+                    else
+                      Icon(Icons.person_add_alt_1_outlined, semanticLabel: s.members),
                   ]),
                 ),
+              ),
               IconButton(icon: const Icon(Icons.more_vert), tooltip: s.rename, onPressed: () => showListActions(context, ref, list)),
             ],
           ),

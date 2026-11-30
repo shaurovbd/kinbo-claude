@@ -10,6 +10,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../shopping_lists/domain/models.dart';
 import '../../shopping_lists/presentation/list_providers.dart';
+import 'members_screen.dart';
 
 /// Recent activity across all of the user's lists, grouped by day.
 class ActivityScreen extends ConsumerWidget {
@@ -23,9 +24,18 @@ class ActivityScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(s.navActivity)),
       body: activities.when(
         loading: () => const LoadingView(),
-        error: (e, _) => ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(activitiesProvider)),
+        error: (e, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+          const JoinWithCodeCard(),
+          ErrorView(message: s.somethingWrong, retryLabel: s.retry, onRetry: () => ref.invalidate(activitiesProvider)),
+        ]),
         data: (items) {
-          if (items.isEmpty) return EmptyState(icon: Icons.history, title: s.activityEmpty);
+          if (items.isEmpty) {
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+              const JoinWithCodeCard(),
+              const SizedBox(height: 32),
+              EmptyState(icon: Icons.history, title: s.activityEmpty),
+            ]);
+          }
           final now = DateTime.now();
           final today = DateTime(now.year, now.month, now.day);
           String group(Activity a) {
@@ -36,7 +46,7 @@ class ActivityScreen extends ConsumerWidget {
             return s.earlier;
           }
 
-          final children = <Widget>[];
+          final children = <Widget>[const JoinWithCodeCard(), const SizedBox(height: 4)];
           String? current;
           for (final a in items) {
             final g = group(a);

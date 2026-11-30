@@ -1,0 +1,122 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import '../../../firebase/firebase_providers.dart';
+import '../../authentication/domain/app_user.dart';
+import '../../shopping_lists/domain/models.dart';
+import '../domain/collaboration_repository.dart';
+
+class FirestoreCollaborationRepository implements CollaborationRepository {
+  FirestoreCollaborationRepository(this._db);
+
+  final FirebaseFirestore _db;
+
+  // No 0/O, 1/I/L: codes are read aloud and typed on phones.
+  static const _alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  static const _validFor = Duration(days: 7);
+
+  DocumentReference<Map<String, dynamic>> _list(String id) => _db.collection(Paths.lists).doc(id);
+
+  static String normalize(String raw) => raw.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
+  String _newCode() {
+    final random = Random.secure();
+    return List.generate(8, (_) => _alphabet[random.nextInt(_alphabet.length)]).join();
+  }
+
+  @override
+  Future<Invite> createInvite(ShoppingList list, ListRole role, AppUser user) async {
+    final code = _newCode();
+    final expiresAt = DateTime.now().add(_validFor);
+    await _db.collection(Paths.invites).doc(code).set({
+      'listId': list.id,
+      'listName': list.name,
+      'role': role.name,
+      'createdBy': user.uid,
+      'createdAt': FieldValue.serverTimestamp(),
+      'expiresAt': Timestamp.fromDate(expiresAt),
+    });
+    return Invite(code: code, listId: list.id, role: role, expiresAt: expiresAt);
+  }
+
+  @override
+  Future<String> joinWithCode(String rawCode, AppUser user) async {
+    final code = normalize(rawCode);
+    if (code.length != 8) throw const CollaborationFailure('invite-invalid');
+
+    final DocumentSnapshot<Map<String, dynamic>> invite;
+    try {
+      invite = await _db.collection(Paths.invites).doc(code).get(const GetOptions(source: Source.server));
+    } on FirebaseException catch (e) {
+      if (e.code == 'unavailable') rethrow;
+      throw const CollaborationFailure('invite-invalid');
+    }
+    final data = invite.data();
+    if (!invite.exists || data == null) throw const CollaborationFailure('invite-invalid');
+
+    final listId = data['listId'] as String;
+    final expiresAt = (data['expiresAt'] as Timestamp?)?.toDate();
+    if (expiresAt == null || expiresAt.isBefore(DateTime.now())) {
+      throw const CollaborationFailure('invite-expired');
+    }
+    final role = data['role'] == 'viewer' ? 'viewer' : 'editor';
+
+    try {
+      // Exactly the fields the "join" security rule allows.
+      await _list(listId).update({
+        'memberIds': FieldValue.arrayUnion([user.uid]),
+        'roles.${user.uid}': role,
+        'memberNames.${user.uid}': user.displayName,
+        'joinCode': code,
+      });
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') {
+        // Either already a member (then we can read the list) or the list is gone.
+        try {
+          final snap = await _list(listId).get();
+          if (snap.exists) throw CollaborationFailure('already-member', listId: listId);
+        } on FirebaseException {
+          // Not readable: not a member, so the invite no longer works.
+        }
+        throw const CollaborationFailure('invite-invalid');
+      }
+      rethrow;
+    }
+
+    // Now a member: note it in the list's activity (best effort).
+    try {
+      final list = ShoppingList.fromDoc(await _list(listId).get());
+      await _list(listId).collection(Paths.activities).add({
+        'type': 'joined',
+        'actorId': user.uid,
+        'actorName': user.displayName,
+        'productName': '',
+        'listId': listId,
+        'listName': list.name,
+        'memberIds': list.memberIds,
+        'createdAt': FieldValue.serverTimestamp(),
+        'expireAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 90))),
+      });
+    } catch (_) {}
+    return listId;
+  }
+
+  @override
+  Future<void> setRole(ShoppingList list, String memberId, ListRole role) =>
+      _list(list.id).update({'roles.$memberId': role.name});
+
+  @override
+  Future<void> removeMember(ShoppingList list, String memberId) => _list(list.id).update({
+        'memberIds': FieldValue.arrayRemove([memberId]),
+        'roles.$memberId': FieldValue.delete(),
+        'memberNames.$memberId': FieldValue.delete(),
+      });
+
+  @override
+  Future<void> leave(ShoppingList list, AppUser user) => _list(list.id).update({
+        'memberIds': FieldValue.arrayRemove([user.uid]),
+        'roles.${user.uid}': FieldValue.delete(),
+        'memberNames.${user.uid}': FieldValue.delete(),
+      });
+}

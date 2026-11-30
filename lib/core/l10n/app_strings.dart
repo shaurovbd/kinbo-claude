@@ -139,8 +139,46 @@ class AppStrings {
         'unbought' => t('$product কেনা বাতিল করেছে', 'unmarked $product'),
         'removed' => t('$product মুছেছে', 'removed $product'),
         'created_list' => t('লিস্টটি তৈরি করেছে', 'created the list'),
+        'joined' => t('লিস্টে যোগ দিয়েছে', 'joined the list'),
         _ => product,
       };
+
+  // Collaboration
+  String get members => t('সদস্য', 'Members');
+  String membersCount(String n) => t('$n জন সদস্য', '$n members');
+  String get inviteMember => t('সদস্য আমন্ত্রণ', 'Invite someone');
+  String get inviteAs => t('কী হিসেবে আমন্ত্রণ জানাবেন?', 'Invite as');
+  String get roleOwner => t('মালিক', 'Owner');
+  String get roleEditor => t('এডিটর', 'Editor');
+  String get roleViewer => t('দর্শক', 'Viewer');
+  String get roleEditorHelp => t('পণ্য যোগ, এডিট ও কেনা টিক দিতে পারবে', 'Can add, edit and tick items');
+  String get roleViewerHelp => t('শুধু দেখতে পারবে', 'Can only view');
+  String get inviteCode => t('ইনভাইট কোড', 'Invite code');
+  String validUntil(String date) => t('$date পর্যন্ত চালু', 'valid until $date');
+  String get inviteHow => t('Kinbo অ্যাপের অ্যাক্টিভিটি ট্যাবে এই কোড দিলে লিস্টে যোগ হবে।', 'Enter this code in the Kinbo app, Activity tab, to join.');
+  String inviteMessage(String list, String code) => t(
+        'Kinbo-তে আমার "$list" বাজারের লিস্টে যোগ দাও। অ্যাপের অ্যাক্টিভিটি ট্যাবে এই কোড দাও: $code',
+        'Join my "$list" shopping list on Kinbo. Enter this code in the Activity tab: $code',
+      );
+  String get copyCode => t('কোড কপি', 'Copy code');
+  String get copyMessage => t('মেসেজ কপি করুন', 'Copy message');
+  String get copied => t('কপি হয়েছে', 'Copied');
+  String get messageCopied => t('মেসেজ কপি হয়েছে, WhatsApp-এ পেস্ট করে পাঠান', 'Message copied — paste it in WhatsApp');
+  String get haveInviteCode => t('ইনভাইট কোড পেয়েছেন?', 'Got an invite code?');
+  String get join => t('যোগ দিন', 'Join');
+  String get joined => t('লিস্টে যোগ দিয়েছেন', 'You joined the list');
+  String get inviteInvalid => t('কোডটা সঠিক নয়', 'That code is not valid');
+  String get inviteExpired => t('কোডের মেয়াদ শেষ, নতুন কোড চান', 'This code has expired — ask for a new one');
+  String get inviteNeedsInternet => t('ইন্টারনেট সংযোগ লাগবে', 'Needs an internet connection');
+  String get you => t('আপনি', 'you');
+  String get manageMember => t('সদস্য ব্যবস্থাপনা', 'Manage member');
+  String get makeEditor => t('এডিটর বানান', 'Make editor');
+  String get makeViewer => t('দর্শক বানান', 'Make viewer');
+  String get removeMember => t('লিস্ট থেকে সরান', 'Remove from list');
+  String removeMemberConfirm(String n) => t('$n আর এই লিস্ট দেখতে পারবে না।', '$n will no longer see this list.');
+  String get leaveList => t('লিস্ট ছেড়ে দিন', 'Leave list');
+  String get leave => t('ছেড়ে দিন', 'Leave');
+  String leaveListConfirm(String n) => t('"$n" লিস্ট আপনার কাছ থেকে সরে যাবে। আবার যোগ দিতে নতুন কোড লাগবে।', '"$n" will be removed for you. You will need a new code to rejoin.');
 
   // Insights
   String get totalSpent => t('মোট খরচ', 'Total spent');
