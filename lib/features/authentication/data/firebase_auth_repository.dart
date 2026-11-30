@@ -82,7 +82,17 @@ class FirebaseAuthRepository implements AuthRepository {
           final user = cred.user!;
           // An account first created with email/password keeps an empty
           // name and photo; fill them from the Google profile.
-          final googleName = account.displayName?.trim();
+          // The account picker may not return a name; the Google profile
+          // that Firebase received in the ID token usually has it.
+          String? googleName = account.displayName?.trim();
+          if (googleName == null || googleName.isEmpty) {
+            for (final info in user.providerData) {
+              if (info.providerId == 'google.com' && (info.displayName?.trim().isNotEmpty ?? false)) {
+                googleName = info.displayName!.trim();
+                break;
+              }
+            }
+          }
           final current = user.displayName?.trim() ?? '';
           final emailPrefix = (user.email ?? '').split('@').first;
           if ((current.isEmpty || current == emailPrefix) && googleName != null && googleName.isNotEmpty) {
