@@ -33,7 +33,7 @@ class ProfileScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(children: [
-              InitialAvatar(name: user?.displayName ?? '?', size: 60),
+              InitialAvatar(name: user?.displayName ?? '?', size: 60, photoUrl: user?.photoUrl),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

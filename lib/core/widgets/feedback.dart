@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 /// Shows a short message at the bottom of the screen.
@@ -11,8 +12,11 @@ void showMessage(BuildContext context, String text, {SnackBarAction? action}) {
 /// shows [errorText] if the server later rejects it.
 void fireAndReport(BuildContext context, Future<void> write, String errorText) {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  write.catchError((Object _) {
-    messenger?.showSnackBar(SnackBar(content: Text(errorText), behavior: SnackBarBehavior.floating));
+  write.catchError((Object e) {
+    // Include the Firebase error code so a screenshot tells us what failed.
+    final code = e is FirebaseException ? ' (${e.code})' : '';
+    debugPrint('Kinbo write failed: $e');
+    messenger?.showSnackBar(SnackBar(content: Text('$errorText$code'), behavior: SnackBarBehavior.floating));
   });
 }
 

@@ -76,10 +76,13 @@ class LoadingView extends StatelessWidget {
 
 /// Round avatar with an initial, used for members.
 class InitialAvatar extends StatelessWidget {
-  const InitialAvatar({super.key, required this.name, this.size = 36});
+  const InitialAvatar({super.key, required this.name, this.size = 36, this.photoUrl});
 
   final String name;
   final double size;
+
+  /// Shown instead of the initial when set (e.g. the Google profile photo).
+  final String? photoUrl;
 
   static const _palette = [
     (Color(0xFFD6EEFE), Color(0xFF00344F)),
@@ -93,7 +96,7 @@ class InitialAvatar extends StatelessWidget {
     final trimmed = name.trim();
     final initial = trimmed.isEmpty ? '?' : String.fromCharCode(trimmed.runes.first);
     final colors = _palette[trimmed.hashCode.abs() % _palette.length];
-    return Container(
+    final fallback = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -101,6 +104,17 @@ class InitialAvatar extends StatelessWidget {
       child: Text(
         initial,
         style: TextStyle(color: colors.$2, fontWeight: FontWeight.w700, fontSize: size * 0.42),
+      ),
+    );
+    if (photoUrl == null || photoUrl!.isEmpty) return fallback;
+    return ClipOval(
+      child: Image.network(
+        photoUrl!,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        semanticLabel: name,
+        errorBuilder: (_, __, ___) => fallback,
       ),
     );
   }

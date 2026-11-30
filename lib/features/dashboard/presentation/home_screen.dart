@@ -57,7 +57,7 @@ class HomeScreen extends ConsumerWidget {
                 InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () => context.go('/profile'),
-                  child: InitialAvatar(name: user?.displayName ?? '?', size: 44),
+                  child: InitialAvatar(name: user?.displayName ?? '?', size: 44, photoUrl: user?.photoUrl),
                 ),
               ]),
               const SizedBox(height: 16),

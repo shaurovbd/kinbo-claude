@@ -39,6 +39,7 @@ class FirebaseAuthRepository implements AuthRepository {
     return _db.collection(Paths.users).doc(u.uid).set({
       'displayName': displayName,
       'email': u.email,
+      if (u.photoURL != null) 'photoUrl': u.photoURL,
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
   }
@@ -78,7 +79,18 @@ class FirebaseAuthRepository implements AuthRepository {
           final idToken = account.authentication.idToken;
           if (idToken == null) throw const AuthFailure('google-no-token');
           final cred = await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
-          await _ensureUserDoc(cred.user!);
+          final user = cred.user!;
+          // An account first created with email/password keeps an empty
+          // name and photo; fill them from the Google profile.
+          final googleName = account.displayName?.trim();
+          if ((user.displayName?.trim().isEmpty ?? true) && googleName != null && googleName.isNotEmpty) {
+            await user.updateDisplayName(googleName);
+          }
+          if (user.photoURL == null && account.photoUrl != null) {
+            await user.updatePhotoURL(account.photoUrl);
+          }
+          await user.reload();
+          await _ensureUserDoc(_auth.currentUser ?? user, name: googleName);
         } on GoogleSignInException catch (e) {
           throw AuthFailure(e.code == GoogleSignInExceptionCode.canceled ? 'canceled' : 'google-${e.code.name}');
         }
