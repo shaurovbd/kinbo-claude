@@ -163,7 +163,7 @@ class FirestoreListRepository implements ListRepository {
     final products = await _products(list.id).orderBy('sortOrder').get();
     final ref = _lists.doc();
     final items = products.docs.map(Product.fromDoc).toList();
-    final estimated = items.fold<num>(0, (sum, p) => sum + (p.estimatedPrice ?? 0));
+    final estimated = items.fold<num>(0, (total, p) => total + (p.estimatedPrice ?? 0));
     final batch = _db.batch();
     batch.set(ref, {
       'name': newName.trim(),
