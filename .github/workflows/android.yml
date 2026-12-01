@@ -22,9 +22,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Pinned, so a new Flutter release cannot change a build by surprise.
+      # Raise it on purpose, together with pubspec.lock.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.50.1
           cache: true
 
       - name: Flutter version
@@ -40,7 +43,17 @@ jobs:
         run: python3 tool/configure_android.py
 
       - name: Install packages
-        run: flutter pub get
+        run: |
+          # With a committed pubspec.lock, the exact same package versions are used.
+          if [ -f pubspec.lock ]; then flutter pub get --enforce-lockfile; else flutter pub get; fi
+
+      - name: Upload pubspec.lock
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock-${{ github.run_number }}
+          path: pubspec.lock
+          retention-days: 7
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
@@ -83,7 +96,10 @@ jobs:
           if [ -z "$WEB_CLIENT_ID" ]; then
             echo "::warning::No web OAuth client in google-services.json; Google sign-in will not work. Enable Google in Firebase Auth and update the secret."
           fi
-          flutter build apk --release --dart-define=GOOGLE_WEB_CLIENT_ID="$WEB_CLIENT_ID"
+          # versionCode = 100 + run number: always higher than the old builds (1),
+          # so Android installs each new APK as an update.
+          flutter build apk --release --build-number=$((100 + ${{ github.run_number }})) \
+            --dart-define=GOOGLE_WEB_CLIENT_ID="$WEB_CLIENT_ID"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

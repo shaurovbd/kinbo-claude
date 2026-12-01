@@ -1,3 +1,4 @@
+import 'package:kinbo/core/utils/formatters.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinbo/features/shopping_lists/domain/quick_parser.dart';
 
@@ -56,4 +57,58 @@ void main() {
   test('parseMany of empty text is empty', () {
     expect(QuickParser.parseMany('  '), isEmpty);
   });
+
+  group('category matches whole words', () {
+    test('"ডালিম" is a fruit, not ডাল', () => expect(QuickParser.guessCategory('ডালিম'), 'fruits'));
+    test('"toilet paper" is not oil', () => expect(QuickParser.guessCategory('toilet paper'), 'household'));
+    test('"eggplant" is not egg', () => expect(QuickParser.guessCategory('eggplant'), 'vegetables'));
+    test('"আমড়া" is not আম', () => expect(QuickParser.guessCategory('আমড়া'), 'other'));
+    test('Bangla endings still match', () {
+      expect(QuickParser.guessCategory('চালের বস্তা'), 'grocery');
+      expect(QuickParser.guessCategory('ডিমগুলো'), 'dairy_eggs');
+      expect(QuickParser.guessCategory('মাছটা'), 'fish_meat');
+      expect(QuickParser.guessCategory('আলুর'), 'vegetables');
+    });
+    test('English plurals still match', () {
+      expect(QuickParser.guessCategory('eggs'), 'dairy_eggs');
+      expect(QuickParser.guessCategory('Potatoes'), 'vegetables');
+    });
+  });
+
+  group('য়, ড়, ঢ় typed either way', () {
+    const composed = 'ময়দা'; // ময়দা, single য়
+    const decomposed = 'ময়দা'; // ময়দা, য + nukta
+    test('category', () {
+      expect(QuickParser.guessCategory(composed), 'grocery');
+      expect(QuickParser.guessCategory(decomposed), 'grocery');
+    });
+    test('number word ছয় both ways', () {
+      expect(QuickParser.parse('ছয় টা ডিম').quantity, 6);
+      expect(QuickParser.parse('ছয় টা ডিম').quantity, 6);
+    });
+    test('the name keeps what the user typed', () {
+      expect(QuickParser.parse('১ কেজি $composed').name, composed);
+    });
+    test('normalizeBangla maps all three', () {
+      expect(normalizeBangla('ড়ঢ়য়'), 'ড়ঢ়য়');
+    });
+  });
+
+  group('commas inside numbers', () {
+    test('"১,২০০ গ্রাম চিনি" is one item of 1200 g', () {
+      final items = QuickParser.parseMany('১,২০০ গ্রাম চিনি');
+      expect(items, hasLength(1));
+      expect(items.single.quantity, 1200);
+      expect(items.single.unit, 'g');
+      expect(items.single.name, 'চিনি');
+    });
+    test('Indian grouping and ASCII digits', () {
+      expect(QuickParser.parse('1,20,000 g salt').quantity, 120000);
+    });
+    test('a comma after a number still splits items', () {
+      final items = QuickParser.parseMany('চাল ২, ডিম');
+      expect(items.map((d) => d.name).toList(), ['চাল', 'ডিম']);
+    });
+  });
 }
+

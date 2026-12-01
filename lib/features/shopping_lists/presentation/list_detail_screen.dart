@@ -281,6 +281,9 @@ class _ProductRow extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final p = product;
     final isBuyer = p.purchasedBy == user.uid;
+    // The owner can clear a bought item, e.g. one left by a member who has
+    // gone; the buyer's own expense record stays with them.
+    final isOwner = list.roleOf(user.uid) == ListRole.owner;
     final canToggle = canEdit && (!p.isPurchased || isBuyer);
 
     final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}';
@@ -312,7 +315,7 @@ class _ProductRow extends ConsumerWidget {
         context,
         product: p,
         priceLocked: p.isPurchased && !isBuyer,
-        canRemove: !p.isPurchased || isBuyer,
+        canRemove: !p.isPurchased || isBuyer || isOwner,
       );
       if (result == null || !context.mounted) return;
       if (result.remove) {

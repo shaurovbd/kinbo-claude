@@ -60,4 +60,10 @@ void main() {
     final rise = tips.firstWhere((t) => t.kind == TipKind.categoryRise);
     expect(rise.categoryId, 'fish_meat');
   });
+
+  test('normalize ignores how য় was typed', () {
+    expect(SuggestionEngine.sameItem('ময়দা', 'ময়দা'), isTrue);
+    expect(SuggestionEngine.sameItem('গুড়', 'গুড়'), isTrue); // গুড়
+  });
 }
+

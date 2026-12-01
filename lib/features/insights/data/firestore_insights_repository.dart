@@ -51,6 +51,8 @@ class FirestoreInsightsRepository implements InsightsRepository {
   Stream<List<Expense>> watchRecentPurchases(String uid, {int limit = 400}) => _db
       .collection(Paths.expenses)
       .where('payerId', isEqualTo: uid)
+      // Newest first, so the limit drops the oldest (index: payerId, purchasedAt).
+      .orderBy('purchasedAt', descending: true)
       .limit(limit)
       .snapshots()
       .map((s) => s.docs.map(Expense.fromDoc).toList());
