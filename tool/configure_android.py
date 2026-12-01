@@ -9,11 +9,13 @@ it runs, then this script applies Kinbo's settings:
   * Google services Gradle plugin (reads google-services.json)
   * release signing from android/key.properties when present
   * app label "Kinbo" and INTERNET permission
+  * launcher icon and native splash from tool/android_res
 
 It is idempotent: running it twice changes nothing the second time.
 """
 import pathlib
 import re
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent / "android"
@@ -129,8 +131,20 @@ def configure_manifest() -> None:
     path.write_text(text, encoding="utf-8")
 
 
+def configure_resources() -> None:
+    """Copies the launcher icon and native splash over the generated ones."""
+    source = pathlib.Path(__file__).resolve().parent / "android_res"
+    if not source.is_dir():
+        fail(f"missing {source}")
+    target = ROOT / "app" / "src" / "main" / "res"
+    if not target.is_dir():
+        fail(f"missing {target} (did `flutter create` run?)")
+    shutil.copytree(source, target, dirs_exist_ok=True)
+
+
 if __name__ == "__main__":
     configure_settings()
     configure_app()
     configure_manifest()
+    configure_resources()
     print("configure_android: done")

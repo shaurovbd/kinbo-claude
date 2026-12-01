@@ -17,6 +17,9 @@ class AppStrings {
   // General
   String get appName => 'Kinbo';
   String get tagline => t('সবাই মিলে বাজার, এক লিস্টে', 'Shop together, one list');
+  String get splashTagline => t('সবাই মিলে বাজার, এক লিস্টে', 'Shop Together. Live Better.');
+  String get splashLoading => t('আপনার বাজার প্রস্তুত হচ্ছে…', 'Loading your smart shopping…');
+  String get splashFailed => t('অ্যাপ চালু করা যায়নি।', 'Kinbo could not start.');
   String get cancel => t('বাতিল', 'Cancel');
   String get save => t('সংরক্ষণ', 'Save');
   String get delete => t('মুছুন', 'Delete');
