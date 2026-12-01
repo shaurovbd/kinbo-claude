@@ -47,13 +47,12 @@ jobs:
           # With a committed pubspec.lock, the exact same package versions are used.
           if [ -f pubspec.lock ]; then flutter pub get --enforce-lockfile; else flutter pub get; fi
 
-      - name: Upload pubspec.lock
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pubspec-lock-${{ github.run_number }}
-          path: pubspec.lock
-          retention-days: 7
+      - name: Show pubspec.lock
+        if: hashFiles('pubspec.lock') != ''
+        run: |
+          echo "----- BEGIN pubspec.lock -----"
+          cat pubspec.lock
+          echo "----- END pubspec.lock -----"
 
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
