@@ -39,4 +39,21 @@ void main() {
     expect(d.unit, 'l');
     expect(d.name, 'দুধ');
   });
+
+  test('parseMany splits spoken Bangla on আর / এবং / commas', () {
+    final items = QuickParser.parseMany('দুই কেজি চাল আর এক হালি ডিম, ১ লিটার দুধ');
+    expect(items.map((d) => d.name).toList(), ['চাল', 'ডিম', 'দুধ']);
+    expect(items[0].quantity, 2);
+    expect(items[1].unit, 'hali');
+    expect(items[2].unit, 'l');
+  });
+
+  test('parseMany handles English "and"', () {
+    final items = QuickParser.parseMany('rice 2kg and milk');
+    expect(items.map((d) => d.name).toList(), ['rice', 'milk']);
+  });
+
+  test('parseMany of empty text is empty', () {
+    expect(QuickParser.parseMany('  '), isEmpty);
+  });
 }

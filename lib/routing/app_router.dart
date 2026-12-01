@@ -8,6 +8,7 @@ import '../core/l10n/app_strings.dart';
 import '../features/authentication/domain/app_user.dart';
 import '../features/authentication/presentation/auth_providers.dart';
 import '../features/authentication/presentation/auth_screens.dart';
+import '../features/barcode_scanner/presentation/scan_screen.dart';
 import '../features/collaboration/presentation/activity_screen.dart';
 import '../features/collaboration/presentation/members_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
@@ -51,6 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
       GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
+      GoRoute(path: '/scan', builder: (_, __) => const ScanScreen()),
       GoRoute(
         path: '/lists/:id',
         builder: (_, state) => ListDetailScreen(listId: state.pathParameters['id']!),

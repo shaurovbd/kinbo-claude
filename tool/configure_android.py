@@ -110,12 +110,22 @@ def configure_manifest() -> None:
     path = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
     text = read(path)
     text = re.sub(r'android:label="[^"]*"', 'android:label="Kinbo"', text, count=1)
-    if "android.permission.INTERNET" not in text:
-        text = text.replace(
-            "<application",
-            '<uses-permission android:name="android.permission.INTERNET"/>\n    <application',
-            1,
+    for perm in ("INTERNET", "RECORD_AUDIO", "CAMERA"):
+        if f"android.permission.{perm}" not in text:
+            text = text.replace(
+                "<application",
+                f'<uses-permission android:name="android.permission.{perm}"/>\n    <application',
+                1,
+            )
+    # Android 11+ hides the speech recognizer unless the app declares it.
+    if "android.speech.RecognitionService" not in text:
+        intent = (
+            '<intent>\n            <action android:name="android.speech.RecognitionService"/>\n        </intent>'
         )
+        if "<queries>" in text:
+            text = text.replace("<queries>", "<queries>\n        " + intent, 1)
+        else:
+            text = text.replace("</manifest>", "    <queries>\n        " + intent + "\n    </queries>\n</manifest>", 1)
     path.write_text(text, encoding="utf-8")
 
 

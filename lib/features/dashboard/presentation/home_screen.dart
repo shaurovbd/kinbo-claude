@@ -11,6 +11,7 @@ import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../insights/presentation/insights_providers.dart';
+import '../../quick_input/presentation/voice_input_sheet.dart';
 import '../../shopping_lists/domain/quick_parser.dart';
 import '../../shopping_lists/presentation/list_providers.dart';
 import '../../shopping_lists/presentation/list_widgets.dart';
@@ -181,6 +182,25 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
     showMessage(context, s.addedTo(target.name));
   }
 
+  Future<void> _voice() async {
+    final s = ref.read(stringsProvider);
+    final bn = ref.read(bnDigitsProvider);
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+    final lists = (ref.read(activeListsProvider).valueOrNull ?? const []).where((l) => l.canEdit(user.uid)).toList();
+    if (lists.isEmpty) {
+      showMessage(context, s.quickAddNoList);
+      return;
+    }
+    final items = await showVoiceInput(context);
+    if (items == null || items.isEmpty || !mounted) return;
+    final target = lists.first;
+    for (final draft in items) {
+      fireAndReport(context, ref.read(listRepositoryProvider).addProduct(target, draft, user), s.somethingWrong);
+    }
+    showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: bn), target.name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.s;
@@ -191,7 +211,10 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
       decoration: InputDecoration(
         hintText: s.quickAddHint,
         prefixIcon: const Icon(Icons.add),
-        suffixIcon: IconButton(icon: const Icon(Icons.send_rounded), tooltip: s.create, onPressed: _submit),
+        suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(icon: const Icon(Icons.mic_none), tooltip: s.voiceInput, onPressed: _voice),
+          IconButton(icon: const Icon(Icons.send_rounded), tooltip: s.create, onPressed: _submit),
+        ]),
       ),
     );
   }

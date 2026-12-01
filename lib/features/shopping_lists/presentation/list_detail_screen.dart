@@ -12,6 +12,8 @@ import '../../authentication/domain/app_user.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../domain/models.dart';
 import '../domain/quick_parser.dart';
+import '../../barcode_scanner/presentation/scan_screen.dart';
+import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
 import 'list_widgets.dart';
 import 'product_editor.dart';
@@ -322,6 +324,18 @@ class _AddBarState extends ConsumerState<_AddBar> {
     _focus.requestFocus();
   }
 
+  Future<void> _voice() async {
+    final s = ref.read(stringsProvider);
+    final bn = ref.read(bnDigitsProvider);
+    final items = await showVoiceInput(context);
+    if (items == null || items.isEmpty || !mounted) return;
+    final repo = ref.read(listRepositoryProvider);
+    for (final draft in items) {
+      fireAndReport(context, repo.addProduct(widget.list, draft, widget.user), s.somethingWrong);
+    }
+    showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: bn), widget.list.name));
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.s;
@@ -345,7 +359,21 @@ class _AddBarState extends ConsumerState<_AddBar> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
+            IconButton.outlined(
+              style: IconButton.styleFrom(minimumSize: const Size(48, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              tooltip: s.scanBarcode,
+              onPressed: () => scanAndAdd(context, ref, widget.list, widget.user),
+              icon: const Icon(Icons.qr_code_scanner),
+            ),
+            const SizedBox(width: 6),
+            IconButton.outlined(
+              style: IconButton.styleFrom(minimumSize: const Size(48, 52), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+              tooltip: s.voiceInput,
+              onPressed: _voice,
+              icon: const Icon(Icons.mic_none),
+            ),
+            const SizedBox(width: 6),
             IconButton.filled(
               style: IconButton.styleFrom(
                 backgroundColor: scheme.onPrimaryContainer,

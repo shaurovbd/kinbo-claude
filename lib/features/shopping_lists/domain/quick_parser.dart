@@ -73,4 +73,19 @@ abstract final class QuickParser {
       categoryId: guessCategory(name),
     );
   }
+
+  /// Splits speech or text with several items — "দুই কেজি চাল আর এক হালি
+  /// ডিম", "rice, eggs and milk" — and parses each part.
+  static List<ProductDraft> parseMany(String input) {
+    final joined = input.replaceAllMapped(
+      RegExp(r'(^|\s)(আর|এবং|ও|and)(?=\s|$)', caseSensitive: false),
+      (m) => '${m[1]},',
+    );
+    return joined
+        .split(RegExp(r'[,،।;\n]+'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .map(parse)
+        .toList();
+  }
 }

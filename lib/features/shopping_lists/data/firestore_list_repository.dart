@@ -207,6 +207,7 @@ class FirestoreListRepository implements ListRepository {
       'categoryId': draft.categoryId,
       'estimatedPrice': draft.estimatedPrice,
       'note': draft.note,
+      if (draft.barcode != null) 'barcode': draft.barcode,
       'isPurchased': false,
       'addedBy': user.uid,
       'addedByName': user.displayName,

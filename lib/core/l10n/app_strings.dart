@@ -128,6 +128,24 @@ class AppStrings {
   String get possibleDuplicate => t('এই নামে পণ্য আগেই লিস্টে আছে।', 'An item with this name is already on the list.');
   String get addAnyway => t('তবুও যোগ করুন', 'Add anyway');
 
+  // Voice and barcode
+  String get voiceInput => t('বলে যোগ করুন', 'Add by voice');
+  String get listening => t('শুনছি… বলুন', 'Listening… speak now');
+  String get tapToSpeak => t('মাইকে চাপ দিয়ে বলুন', 'Tap the mic and speak');
+  String get heard => t('যা শুনেছি', 'I heard');
+  String get voiceExample => t('যেমন: "দুই কেজি চাল আর এক হালি ডিম"', 'e.g. "2 kg rice and a dozen eggs"');
+  String get voiceUnavailable => t('এই ফোনে ভয়েস চালু করা যায়নি। মাইক্রোফোনের অনুমতি দিন বা Google অ্যাপ আপডেট করুন।',
+      'Voice input is not available. Allow the microphone or update the Google app.');
+  String get voiceError => t('শুনতে সমস্যা হয়েছে, আবার চেষ্টা করুন', 'Could not hear that, try again');
+  String addItems(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
+  String addedCount(String n, String list) => t('$n-টি পণ্য "$list"-এ যোগ হয়েছে', '$n items added to "$list"');
+  String get scanBarcode => t('বারকোড স্ক্যান', 'Scan barcode');
+  String get scanHint => t('পণ্যের বারকোড ফ্রেমের ভেতরে ধরুন', 'Hold the barcode inside the frame');
+  String get typeInstead => t('স্ক্যান না করে লিখে দিন', 'Type it instead');
+  String get flashlight => t('ফ্ল্যাশলাইট', 'Flashlight');
+  String get newBarcodeTitle => t('নতুন পণ্য', 'New product');
+  String newBarcodeHint(String code) => t('বারকোড $code — একবার নাম দিলে সবার জন্য মনে থাকবে', 'Barcode $code — name it once and everyone gets it');
+
   // Activity
   String get activityEmpty => t('এখনো কোনো অ্যাক্টিভিটি নেই', 'No activity yet');
   String get today => t('আজ', 'Today');

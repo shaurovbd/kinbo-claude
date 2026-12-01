@@ -151,6 +151,7 @@ class ProductDraft {
     this.categoryId = 'other',
     this.estimatedPrice,
     this.note,
+    this.barcode,
   });
 
   final String name;
@@ -159,6 +160,9 @@ class ProductDraft {
   final String categoryId;
   final num? estimatedPrice;
   final String? note;
+
+  /// Set when the item was added by scanning.
+  final String? barcode;
 }
 
 class Activity {
