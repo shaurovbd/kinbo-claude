@@ -310,9 +310,10 @@ describe('denied: issue 3 — expenses belong to the buyer', () => {
   test("co-member reads or deletes the buyer's expense", async () => {
     const list = await listWithItem();
     await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
-    await assertFails(getDoc(doc(raw(BOB), 'expenses', 'L1_P1')));
-    const batch = writeBatch(raw(BOB));
-    batch.delete(doc(raw(BOB), 'expenses', 'L1_P1'));
+    const bob = raw(BOB);
+    await assertFails(getDoc(doc(bob, 'expenses', 'L1_P1')));
+    const batch = writeBatch(bob);
+    batch.delete(doc(bob, 'expenses', 'L1_P1'));
     await assertFails(batch.commit());
   });
 });
