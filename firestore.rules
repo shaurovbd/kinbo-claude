@@ -9,12 +9,23 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
     function listPath(id) { return /databases/$(db)/documents/shoppingLists/$(id); }
-    function roleBefore(id) { return get(listPath(id)).data.roles.get(me(), null); }
+    // A role only counts while its holder is also in memberIds.
+    function roleIn(listData) { return (me() in listData.memberIds) ? listData.roles.get(me(), null) : null; }
+    function roleBefore(id) { return roleIn(get(listPath(id)).data); }
     function roleAfter(id) {
-      return existsAfter(listPath(id)) ? getAfter(listPath(id)).data.roles.get(me(), null) : null;
+      return existsAfter(listPath(id)) ? roleIn(getAfter(listPath(id)).data) : null;
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'joinCode']; }
+    // True when the write changes no one's role or name but the caller's own.
+    function onlyMyMembership() {
+      return request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([me()])
+        && request.resource.data.get('memberNames', {})
+             .diff(resource.data.get('memberNames', {})).affectedKeys().hasOnly([me()]);
+    }
+    function isListOwner() {
+      return resource.data.ownerId == me() && roleIn(resource.data) == 'owner';
+    }
 
     // ---- Personal data: profile, monthly stats, budgets, categories
     match /users/{uid} {
@@ -45,37 +56,75 @@ service cloud.firestore {
 
       // Ordinary edits (name, status, totals) by owner/editor; membership untouched.
       allow update: if signedIn()
-        && resource.data.roles.get(me(), null) in ['owner', 'editor']
+        && roleIn(resource.data) in ['owner', 'editor']
         && !changed().hasAny(membership());
 
       // Join with a valid invite code (Phase 6).
       allow update: if signedIn() && !(me() in resource.data.memberIds)
         && changed().hasOnly(['memberIds', 'roles', 'memberNames', 'joinCode'])
         && request.resource.data.memberIds == resource.data.memberIds.concat([me()])
+        && onlyMyMembership()
+        && request.resource.data.roles[me()] in ['editor', 'viewer']
         && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.listId == listId
         && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt > request.time
         && request.resource.data.roles[me()] == get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.role;
 
       // Leave a list (not the owner).
       allow update: if signedIn()
-        && resource.data.roles.get(me(), null) in ['editor', 'viewer']
+        && roleIn(resource.data) in ['editor', 'viewer']
+        && resource.data.ownerId != me()
         && changed().hasOnly(['memberIds', 'roles', 'memberNames'])
-        && request.resource.data.memberIds == resource.data.memberIds.removeAll([me()]);
+        && request.resource.data.memberIds == resource.data.memberIds.removeAll([me()])
+        && onlyMyMembership()
+        && !(me() in request.resource.data.roles)
+        && !(me() in request.resource.data.get('memberNames', {}));
 
       // The owner manages members, roles and ownership.
-      allow update: if signedIn() && resource.data.roles.get(me(), null) == 'owner';
-      allow delete: if signedIn() && resource.data.roles.get(me(), null) == 'owner';
+      allow update: if signedIn() && isListOwner();
+      allow delete: if signedIn() && isListOwner();
 
       match /products/{pid} {
         allow read: if signedIn() && roleBefore(listId) != null;
-        allow create, update: if signedIn()
+        allow create: if signedIn()
           && roleAfter(listId) in ['owner', 'editor']
-          && request.resource.data.name is string
-          && request.resource.data.name.size() > 0
-          && request.resource.data.name.size() <= 100
-          && (!('estimatedPrice' in request.resource.data) || request.resource.data.estimatedPrice == null
-              || (request.resource.data.estimatedPrice is number && request.resource.data.estimatedPrice >= 0));
-        allow delete: if signedIn() && roleBefore(listId) in ['owner', 'editor'];
+          && validProduct()
+          && request.resource.data.get('isPurchased', false) == false
+          && !('purchasedBy' in request.resource.data);
+        allow update: if signedIn()
+          && roleAfter(listId) in ['owner', 'editor']
+          && validProduct()
+          && validPurchaseChange();
+        // A bought item is removed by its buyer. The list owner may too, so
+        // that a whole list can be deleted.
+        allow delete: if signedIn()
+          && (roleBefore(listId) == 'owner'
+              || (roleBefore(listId) == 'editor'
+                  && (!bought(resource.data) || resource.data.get('purchasedBy', null) == me())));
+
+        function bought(product) { return product.get('isPurchased', false) == true; }
+
+        function validProduct() {
+          return request.resource.data.name is string
+            && request.resource.data.name.size() > 0
+            && request.resource.data.name.size() <= 100
+            && (!('estimatedPrice' in request.resource.data) || request.resource.data.estimatedPrice == null
+                || (request.resource.data.estimatedPrice is number && request.resource.data.estimatedPrice >= 0));
+        }
+
+        // Buying, undoing and editing. Only the buyer may undo a purchase or
+        // change what it cost; nobody can buy an item that is already bought.
+        function validPurchaseChange() {
+          return !bought(resource.data)
+            ? (bought(request.resource.data)
+                ? request.resource.data.get('purchasedBy', null) == me()
+                : !changed().hasAny(['purchasedBy', 'purchasedByName', 'purchasedAt', 'actualPrice']))
+            : (resource.data.get('purchasedBy', null) == me()
+                ? (bought(request.resource.data)
+                    ? !changed().hasAny(['purchasedBy', 'purchasedAt'])
+                    : !('purchasedBy' in request.resource.data))
+                : !changed().hasAny(['isPurchased', 'purchasedBy', 'purchasedByName', 'purchasedAt',
+                                     'actualPrice', 'estimatedPrice', 'categoryId']));
+        }
       }
 
       match /activities/{aid} {
@@ -98,10 +147,19 @@ service cloud.firestore {
     // ---- Expenses: one per bought item, owned by the buyer
     match /expenses/{eid} {
       allow read, delete: if signedIn() && resource.data.payerId == me();
-      allow create, update: if signedIn()
-        && request.resource.data.payerId == me()
-        && request.resource.data.amount is number
-        && request.resource.data.amount >= 0;
+      // Written together with the purchase: the caller must be the buyer.
+      // This also stops anyone reserving another buyer's expense id.
+      allow create: if validExpense()
+        && eid == request.resource.data.listId + '_' + request.resource.data.productId
+        && getAfter(/databases/$(db)/documents/shoppingLists/$(request.resource.data.listId)/products/$(request.resource.data.productId)).data.purchasedBy == me();
+      allow update: if validExpense() && resource.data.payerId == me();
+
+      function validExpense() {
+        return signedIn()
+          && request.resource.data.payerId == me()
+          && request.resource.data.amount is number
+          && request.resource.data.amount >= 0;
+      }
     }
 
     // ---- Shared barcode catalog (Phase 8)
