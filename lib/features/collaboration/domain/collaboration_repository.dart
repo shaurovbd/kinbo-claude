@@ -27,8 +27,16 @@ abstract interface class CollaborationRepository {
   /// Owner only.
   Future<void> setRole(ShoppingList list, String memberId, ListRole role);
 
-  /// Owner only. Removes someone else from the list.
+  /// Owner only. Removes someone else from the list and invalidates every
+  /// invite code, so the removed person cannot rejoin with an old one.
   Future<void> removeMember(ShoppingList list, String memberId);
+
+  /// Owner only. Every invite code made so far stops working.
+  Future<void> revokeInvites(ShoppingList list);
+
+  /// Owner only. Removes the old `joinCode` field that earlier versions
+  /// stored on the list (members could read it).
+  Future<void> removeLegacyJoinCode(ShoppingList list);
 
   /// Editors and viewers leave a list they were invited to.
   Future<void> leave(ShoppingList list, AppUser user);

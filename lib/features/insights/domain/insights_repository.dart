@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../shopping_lists/domain/models.dart';
+import '../../../core/utils/safe_parse.dart';
 
 /// One bought item, as recorded for the buyer's expense history.
 class Expense {
@@ -27,11 +28,11 @@ class Expense {
     final ts = d['purchasedAt'];
     return Expense(
       id: doc.id,
-      amount: d['amount'] is num ? d['amount'] as num : 0,
-      categoryId: d['categoryId'] as String? ?? 'other',
-      productName: d['productName'] as String? ?? '',
-      listName: d['listName'] as String? ?? '',
-      listId: d['listId'] as String? ?? '',
+      amount: numOr(d['amount']),
+      categoryId: str(d['categoryId'], 'other'),
+      productName: str(d['productName'], ''),
+      listName: str(d['listName'], ''),
+      listId: str(d['listId'], ''),
       purchasedAt: ts is Timestamp ? ts.toDate() : null,
     );
   }

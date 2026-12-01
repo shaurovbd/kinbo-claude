@@ -66,3 +66,12 @@ num? parseNumber(String raw) {
   if (cleaned.isEmpty) return null;
   return num.tryParse(cleaned);
 }
+
+/// One spelling for Bangla letters that Unicode allows two ways: য়, ড়, ঢ়
+/// as single code points (U+09DF, U+09DC, U+09DD) or as letter + nukta. Phone
+/// keyboards and speech engines differ, so names are compared after this.
+/// The decomposed form is what Unicode NFC uses.
+String normalizeBangla(String input) => input
+    .replaceAll('\u09DF', '\u09AF\u09BC')
+    .replaceAll('\u09DC', '\u09A1\u09BC')
+    .replaceAll('\u09DD', '\u09A2\u09BC');

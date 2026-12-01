@@ -104,7 +104,7 @@ Future<void> scanAndAdd(BuildContext context, WidgetRef ref, ShoppingList list, 
   if (code == null || !context.mounted) return;
 
   final catalog = ref.read(catalogRepositoryProvider);
-  final known = await catalog.lookup(code);
+  final known = await catalog.lookup(code, uid: user.uid);
   if (!context.mounted) return;
 
   ProductDraft draft;

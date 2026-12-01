@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/utils/formatters.dart';
+import '../../../core/utils/safe_parse.dart';
+
 enum ListRole { owner, editor, viewer }
 
 ListRole? _role(Object? v) => switch (v) {
@@ -9,7 +12,7 @@ ListRole? _role(Object? v) => switch (v) {
       _ => null,
     };
 
-num _num(Object? v) => v is num ? v : 0;
+num _num(Object? v) => numOr(v);
 DateTime? _date(Object? v) => v is Timestamp ? v.toDate() : null;
 
 class ShoppingList {
@@ -28,6 +31,8 @@ class ShoppingList {
     this.scheduledFor,
     this.updatedAt,
     this.hasPendingWrites = false,
+    this.inviteEpoch = 0,
+    this.hasLegacyJoinCode = false,
   });
 
   final String id;
@@ -47,6 +52,12 @@ class ShoppingList {
   /// True while a local change has not reached the server yet (offline).
   final bool hasPendingWrites;
 
+  /// Invite codes work only while their epoch matches this number.
+  final int inviteEpoch;
+
+  /// Lists joined before the invite fix still carry the last code used.
+  final bool hasLegacyJoinCode;
+
   bool get isShared => memberIds.length > 1;
   double get progress => itemCount == 0 ? 0 : (purchasedCount / itemCount).clamp(0, 1).toDouble();
   ListRole? roleOf(String uid) => roles[uid];
@@ -54,18 +65,18 @@ class ShoppingList {
 
   factory ShoppingList.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const <String, dynamic>{};
-    final rawRoles = (d['roles'] as Map?) ?? const {};
-    final rawNames = (d['memberNames'] as Map?) ?? const {};
+    final rawRoles = strMap(d['roles']);
+    final rawNames = strMap(d['memberNames']);
     return ShoppingList(
       id: doc.id,
-      name: d['name'] as String? ?? '',
-      ownerId: d['ownerId'] as String? ?? '',
-      memberIds: List<String>.from(d['memberIds'] as List? ?? const []),
+      name: str(d['name'], ''),
+      ownerId: str(d['ownerId'], ''),
+      memberIds: strList(d['memberIds']),
       roles: {
         for (final e in rawRoles.entries)
-          if (_role(e.value) != null) e.key as String: _role(e.value)!,
+          if (_role(e.value) != null) e.key: _role(e.value)!,
       },
-      memberNames: {for (final e in rawNames.entries) e.key as String: '${e.value}'},
+      memberNames: {for (final e in rawNames.entries) e.key: str(e.value)},
       archived: d['status'] == 'archived',
       estimatedTotal: _num(d['estimatedTotal']),
       actualTotal: _num(d['actualTotal']),
@@ -74,6 +85,8 @@ class ShoppingList {
       scheduledFor: _date(d['scheduledFor']),
       updatedAt: _date(d['updatedAt']),
       hasPendingWrites: doc.metadata.hasPendingWrites,
+      inviteEpoch: _num(d['inviteEpoch']).toInt(),
+      hasLegacyJoinCode: d.containsKey('joinCode'),
     );
   }
 }
@@ -94,6 +107,8 @@ class Product {
     this.purchasedBy,
     this.purchasedByName,
     this.purchasedAt,
+    this.purchaseMonth,
+    this.barcode,
     this.sortOrder = 0,
     this.hasPendingWrites = false,
   });
@@ -112,6 +127,12 @@ class Product {
   final String? purchasedBy;
   final String? purchasedByName;
   final DateTime? purchasedAt;
+
+  /// "YYYY-MM" the buyer's phone counted the purchase in (newer versions).
+  final String? purchaseMonth;
+
+  /// Set when the item was added by scanning.
+  final String? barcode;
   final num sortOrder;
   final bool hasPendingWrites;
 
@@ -119,23 +140,28 @@ class Product {
   /// estimate, else 0.
   num get effectivePrice => actualPrice ?? estimatedPrice ?? 0;
 
+  /// The monthlyStats month this purchase was counted in.
+  String purchaseMonthKey(DateTime now) => purchaseMonthFor(purchaseMonth, purchasedAt, now);
+
   factory Product.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? const <String, dynamic>{};
     return Product(
       id: doc.id,
-      name: d['name'] as String? ?? '',
+      name: str(d['name'], ''),
       quantity: d['quantity'] is num ? d['quantity'] as num : 1,
-      unit: d['unit'] as String? ?? 'pcs',
-      categoryId: d['categoryId'] as String? ?? 'other',
+      unit: str(d['unit'], 'pcs'),
+      categoryId: str(d['categoryId'], 'other'),
       isPurchased: d['isPurchased'] == true,
-      addedBy: d['addedBy'] as String? ?? '',
-      addedByName: d['addedByName'] as String? ?? '',
-      estimatedPrice: d['estimatedPrice'] as num?,
-      actualPrice: d['actualPrice'] as num?,
-      note: d['note'] as String?,
-      purchasedBy: d['purchasedBy'] as String?,
-      purchasedByName: d['purchasedByName'] as String?,
+      addedBy: str(d['addedBy'], ''),
+      addedByName: str(d['addedByName'], ''),
+      estimatedPrice: numOrNull(d['estimatedPrice']),
+      actualPrice: numOrNull(d['actualPrice']),
+      note: strOrNull(d['note']),
+      purchasedBy: strOrNull(d['purchasedBy']),
+      purchasedByName: strOrNull(d['purchasedByName']),
       purchasedAt: _date(d['purchasedAt']),
+      purchaseMonth: strOrNull(d['purchaseMonth']),
+      barcode: strOrNull(d['barcode']),
       sortOrder: _num(d['sortOrder']),
       hasPendingWrites: doc.metadata.hasPendingWrites,
     );
@@ -190,12 +216,12 @@ class Activity {
     final d = doc.data() ?? const <String, dynamic>{};
     return Activity(
       id: doc.id,
-      type: d['type'] as String? ?? '',
-      actorId: d['actorId'] as String? ?? '',
-      actorName: d['actorName'] as String? ?? '',
-      productName: d['productName'] as String? ?? '',
-      listId: d['listId'] as String? ?? '',
-      listName: d['listName'] as String? ?? '',
+      type: str(d['type'], ''),
+      actorId: str(d['actorId'], ''),
+      actorName: str(d['actorName'], ''),
+      productName: str(d['productName'], ''),
+      listId: str(d['listId'], ''),
+      listName: str(d['listName'], ''),
       createdAt: _date(d['createdAt']),
     );
   }
@@ -212,11 +238,27 @@ class MonthlyStats {
 
   factory MonthlyStats.fromMap(Map<String, dynamic>? d) {
     if (d == null) return empty;
-    final raw = (d['byCategory'] as Map?) ?? const {};
+    final raw = strMap(d['byCategory']);
     return MonthlyStats(
       totalSpent: _num(d['totalSpent']),
-      byCategory: {for (final e in raw.entries) e.key as String: _num(e.value)},
+      byCategory: {for (final e in raw.entries) e.key: _num(e.value)},
       purchaseCount: _num(d['purchaseCount']).toInt(),
     );
   }
+}
+
+/// Which month a purchase was counted in.
+///
+/// Newer versions store [stored] ("YYYY-MM", the buyer's phone month at the
+/// tap). Older purchases only have [purchasedAt] (server time at sync). A
+/// stored month is trusted only when it is within one month of purchasedAt,
+/// so a stale value left by an older app version on an item bought again
+/// later is ignored.
+String purchaseMonthFor(String? stored, DateTime? purchasedAt, DateTime now) {
+  final valid = stored != null && RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(stored);
+  if (purchasedAt == null) return valid ? stored : monthKey(now);
+  final fromTime = monthKey(purchasedAt);
+  if (!valid) return fromTime;
+  int index(String k) => int.parse(k.substring(0, 4)) * 12 + int.parse(k.substring(5, 7));
+  return (index(stored) - index(fromTime)).abs() <= 1 ? stored : fromTime;
 }

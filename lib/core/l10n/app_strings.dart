@@ -113,6 +113,7 @@ class AppStrings {
   String boughtBy(String n) => t('কিনেছে: $n', 'Bought by $n');
   String markBought(String n) => t('কেনা হয়েছে: $n', 'Mark bought: $n');
   String unmarkBought(String n) => t('কেনা বাতিল: $n', 'Unmark: $n');
+  String get alreadyBoughtByOther => t('এটা অন্য কেউ কিনে ফেলেছে', 'Someone else already bought this');
   String get onlyBuyerCanUndo => t('যিনি কিনেছেন শুধু তিনিই এটা বাতিল করতে পারবেন।', 'Only the buyer can undo this.');
   String get editProduct => t('পণ্য এডিট', 'Edit item');
   String get productName => t('পণ্যের নাম', 'Item name');
@@ -210,7 +211,13 @@ class AppStrings {
   String get makeEditor => t('এডিটর বানান', 'Make editor');
   String get makeViewer => t('দর্শক বানান', 'Make viewer');
   String get removeMember => t('লিস্ট থেকে সরান', 'Remove from list');
-  String removeMemberConfirm(String n) => t('$n আর এই লিস্ট দেখতে পারবে না।', '$n will no longer see this list.');
+  String get revokeInvites => t('সব ইনভাইট কোড বাতিল করুন', 'Revoke all invite codes');
+  String get revokeInvitesConfirm =>
+      t('এ পর্যন্ত বানানো কোনো কোড দিয়ে আর কেউ যোগ দিতে পারবে না। যারা আগেই যোগ দিয়েছে তারা থাকবে।',
+        'No code made so far will work any more. People who already joined stay.');
+  String get revoke => t('বাতিল করুন', 'Revoke');
+  String get invitesRevoked => t('আগের সব কোড বাতিল হয়েছে', 'All earlier codes are revoked');
+  String removeMemberConfirm(String n) => t('$n আর এই লিস্ট দেখতে পারবে না, আর আগের সব ইনভাইট কোড বাতিল হবে।', '$n will no longer see this list, and all earlier invite codes stop working.');
   String get leaveList => t('লিস্ট ছেড়ে দিন', 'Leave list');
   String get leave => t('ছেড়ে দিন', 'Leave');
   String leaveListConfirm(String n) => t('"$n" লিস্ট আপনার কাছ থেকে সরে যাবে। আবার যোগ দিতে নতুন কোড লাগবে।', '"$n" will be removed for you. You will need a new code to rejoin.');

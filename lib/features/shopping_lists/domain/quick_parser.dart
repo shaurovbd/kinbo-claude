@@ -25,6 +25,7 @@ abstract final class QuickParser {
   static const _categoryHints = <String, String>{
     'চাল': 'grocery', 'ডাল': 'grocery', 'তেল': 'grocery', 'আটা': 'grocery', 'ময়দা': 'grocery', 'চিনি': 'grocery', 'লবণ': 'grocery',
     'rice': 'grocery', 'oil': 'grocery', 'sugar': 'grocery', 'salt': 'grocery', 'flour': 'grocery', 'lentil': 'grocery',
+    'ডালিম': 'fruits', 'বেদানা': 'fruits', 'eggplant': 'vegetables', 'toilet': 'household',
     'আলু': 'vegetables', 'পেঁয়াজ': 'vegetables', 'রসুন': 'vegetables', 'টমেটো': 'vegetables', 'বেগুন': 'vegetables', 'শাক': 'vegetables', 'মরিচ': 'vegetables',
     'potato': 'vegetables', 'onion': 'vegetables', 'garlic': 'vegetables', 'tomato': 'vegetables',
     'কলা': 'fruits', 'আপেল': 'fruits', 'আম': 'fruits', 'পেয়ারা': 'fruits', 'banana': 'fruits', 'apple': 'fruits', 'mango': 'fruits',
@@ -35,16 +36,43 @@ abstract final class QuickParser {
     'ডিটারজেন্ট': 'household', 'টিস্যু': 'household', 'detergent': 'household', 'tissue': 'household',
   };
 
+  /// Endings Bangla adds to a noun: চালের, ডিমগুলো, মাছটা, আলুর, তেলে...
+  static const _bnSuffixes = [
+    'র', 'ের', 'এর', 'য়ের', 'টা', 'টি', 'টুকু', 'গুলো', 'গুলি', 'গুলা', 'সহ', 'ে', 'তে', 'দের', 'কে', 'ও',
+  ];
+
+  static final _numbers = {for (final e in _numberWords.entries) normalizeBangla(e.key): e.value};
+  static final _units = {for (final e in _unitWords.entries) normalizeBangla(e.key): e.value};
+  static final _hints = {for (final e in _categoryHints.entries) normalizeBangla(e.key): e.value};
+  static final _suffixes = _bnSuffixes.map(normalizeBangla).toList();
+
+  /// Matches whole words, so "ডালিম" is not "ডাল", "eggplant" is not "egg"
+  /// and "toilet paper" is not "oil". A Bangla word may carry an ending
+  /// (চালের → চাল); an English one may be plural (eggs → egg).
   static String guessCategory(String name) {
-    final lower = name.toLowerCase();
-    for (final e in _categoryHints.entries) {
-      if (lower.contains(e.key)) return e.value;
+    final words = normalizeBangla(name.toLowerCase())
+        .split(RegExp(r'[\s,.;:!?()/\-।]+'))
+        .where((w) => w.isNotEmpty);
+    for (final word in words) {
+      final direct = _hints[word];
+      if (direct != null) return direct;
+    }
+    for (final word in words) {
+      for (final e in _hints.entries) {
+        final key = e.key;
+        if (word.length <= key.length || !word.startsWith(key)) continue;
+        final rest = word.substring(key.length);
+        final isBangla = key.codeUnitAt(0) >= 0x0980 && key.codeUnitAt(0) <= 0x09FF;
+        if (isBangla ? _suffixes.contains(rest) : (rest == 's' || rest == 'es')) return e.value;
+      }
     }
     return 'other';
   }
 
   static ProductDraft parse(String input) {
     final tokens = toAsciiDigits(input.trim())
+        // "1,200" and "1,20,000" are one number each.
+        .replaceAllMapped(RegExp(r'(\d),(?=\d)'), (m) => m[1]!)
         .replaceAllMapped(RegExp(r'(\d)([a-zA-Zঀ-৿])'), (m) => '${m[1]} ${m[2]}')
         .split(RegExp(r'\s+'))
         .where((t) => t.isNotEmpty)
@@ -53,14 +81,15 @@ abstract final class QuickParser {
     String? unit;
     final nameParts = <String>[];
     for (final token in tokens) {
-      final lower = token.toLowerCase();
+      // Matching ignores how য়/ড়/ঢ় were typed; the name keeps the user's text.
+      final lower = normalizeBangla(token.toLowerCase());
       final asNumber = num.tryParse(lower);
       if (quantity == null && asNumber != null) {
         quantity = asNumber;
-      } else if (quantity == null && _numberWords.containsKey(lower)) {
-        quantity = _numberWords[lower];
-      } else if (unit == null && _unitWords.containsKey(lower)) {
-        unit = _unitWords[lower];
+      } else if (quantity == null && _numbers.containsKey(lower)) {
+        quantity = _numbers[lower];
+      } else if (unit == null && _units.containsKey(lower)) {
+        unit = _units[lower];
       } else {
         nameParts.add(token);
       }
@@ -82,7 +111,8 @@ abstract final class QuickParser {
       (m) => '${m[1]},',
     );
     return joined
-        .split(RegExp(r'[,،।;\n]+'))
+        // A comma between digits ("১,২০০ গ্রাম") is a thousands separator.
+        .split(RegExp(r'(?:(?<![0-9০-৯]),|,(?![0-9০-৯])|[،।;\n])+'))
         .map((part) => part.trim())
         .where((part) => part.isNotEmpty)
         .map(parse)

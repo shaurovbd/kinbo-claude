@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +15,7 @@ import '../domain/models.dart';
 import '../domain/quick_parser.dart';
 import '../../ai_assistant/domain/suggestion_engine.dart';
 import '../../ai_assistant/presentation/assistant_providers.dart';
+import '../../barcode_scanner/data/catalog_repository.dart';
 import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
@@ -279,6 +281,9 @@ class _ProductRow extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final p = product;
     final isBuyer = p.purchasedBy == user.uid;
+    // The owner can clear a bought item, e.g. one left by a member who has
+    // gone; the buyer's own expense record stays with them.
+    final isOwner = list.roleOf(user.uid) == ListRole.owner;
     final canToggle = canEdit && (!p.isPurchased || isBuyer);
 
     final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}';
@@ -292,7 +297,16 @@ class _ProductRow extends ConsumerWidget {
         if (p.isPurchased) showMessage(context, s.onlyBuyerCanUndo);
         return;
       }
-      fireAndReport(context, repo.setPurchased(list, p, !p.isPurchased, user), s.somethingWrong);
+      final buying = !p.isPurchased;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      repo.setPurchased(list, p, buying, user).catchError((Object e) {
+        // The rules reject buying an item someone else already bought (it
+        // would be counted twice). Say so plainly.
+        final text = buying && e is FirebaseException && e.code == 'permission-denied'
+            ? s.alreadyBoughtByOther
+            : withErrorCode(s.somethingWrong, e);
+        messenger?.showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+      });
     }
 
     Future<void> edit() async {
@@ -301,14 +315,20 @@ class _ProductRow extends ConsumerWidget {
         context,
         product: p,
         priceLocked: p.isPurchased && !isBuyer,
-        canRemove: !p.isPurchased || isBuyer,
+        canRemove: !p.isPurchased || isBuyer || isOwner,
       );
       if (result == null || !context.mounted) return;
       if (result.remove) {
         fireAndReport(context, repo.removeProduct(list, p, user), s.somethingWrong);
         showMessage(context, s.removed);
       } else if (result.draft != null) {
-        fireAndReport(context, repo.updateProduct(list, p, result.draft!, user, actualPrice: result.actualPrice), s.somethingWrong);
+        final d = result.draft!;
+        fireAndReport(context, repo.updateProduct(list, p, d, user, actualPrice: result.actualPrice), s.somethingWrong);
+        // A renamed scanned item also corrects what the barcode means.
+        final code = p.barcode;
+        if (code != null && (d.name.trim() != p.name || d.categoryId != p.categoryId || d.unit != p.unit)) {
+          ref.read(catalogRepositoryProvider).correct(code, name: d.name, categoryId: d.categoryId, unit: d.unit, uid: user.uid);
+        }
       }
     }
 

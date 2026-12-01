@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../firebase/firebase_providers.dart';
+import '../../../core/utils/safe_parse.dart';
 
 /// A product that someone has named for a barcode. Shared by all users, so
 /// Bangladeshi products get known as people scan them.
@@ -22,17 +23,19 @@ class CatalogRepository {
   /// Barcodes are used as document ids; anything unusual is not stored.
   static bool isStorable(String code) => _validCode.hasMatch(code);
 
-  Future<CatalogItem?> lookup(String code) async {
+  Future<CatalogItem?> lookup(String code, {String? uid}) async {
     if (!isStorable(code)) return null;
     try {
-      final doc = await _db.collection('catalog').doc(code).get();
-      final d = doc.data();
-      if (!doc.exists || d == null) return null;
+      // A personal correction wins over the shared entry.
+      final mine = uid == null ? null : await _mine(uid, code).get();
+      final shared = mine != null && mine.exists ? mine : await _db.collection('catalog').doc(code).get();
+      final d = shared.data();
+      if (!shared.exists || d == null) return null;
       return CatalogItem(
         barcode: code,
-        name: d['name'] as String? ?? '',
-        categoryId: d['categoryId'] as String? ?? 'other',
-        unit: d['defaultUnit'] as String? ?? 'pcs',
+        name: str(d['name'], ''),
+        categoryId: str(d['categoryId'], 'other'),
+        unit: str(d['defaultUnit'], 'pcs'),
       );
     } on FirebaseException {
       // Offline and not cached, or not allowed: treat as unknown.
@@ -56,6 +59,30 @@ class CatalogRepository {
       // Someone named it first, or offline: fine.
     }
   }
+
+  DocumentReference<Map<String, dynamic>> _mine(String uid, String code) =>
+      _db.collection('users').doc(uid).collection('catalog').doc(code);
+
+  /// Fixes a wrong name for a barcode. Everyone keeps a private correction
+  /// (users/{uid}/catalog, used first by [lookup]); the person who first named
+  /// the barcode also fixes the shared entry, which the rules allow only them.
+  Future<void> correct(String code, {required String name, required String categoryId, required String unit, required String uid}) async {
+    if (!isStorable(code) || name.trim().isEmpty) return;
+    final data = {'name': name.trim(), 'categoryId': categoryId, 'defaultUnit': unit};
+    try {
+      await _mine(uid, code).set(data);
+    } on FirebaseException {
+      // Offline: the cached write syncs later.
+    }
+    try {
+      final ref = _db.collection('catalog').doc(code);
+      final doc = await ref.get();
+      if (doc.exists && doc.data()?['createdBy'] == uid) await ref.update(data);
+    } on FirebaseException {
+      // Not the creator, or offline: the private correction is enough.
+    }
+  }
 }
 
-final catalogRepositoryProvider = Provider<CatalogRepository>((ref) => CatalogRepository(ref.watch(firestoreProvider)));
+final catalogRepositoryProvider
+ = Provider<CatalogRepository>((ref) => CatalogRepository(ref.watch(firestoreProvider)));

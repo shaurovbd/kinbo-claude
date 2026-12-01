@@ -49,8 +49,11 @@ class FirestoreListRepository implements ListRepository {
         'updatedBy': user.uid,
       };
 
+  /// Writes an activity entry on its own, after the real change, best effort.
+  /// It is deliberately not in the change's WriteBatch: the rules require
+  /// memberIds to match the list, and if someone joined or left while this
+  /// phone was offline, a rejected entry must not roll back the purchase.
   void _logActivity(
-    WriteBatch batch,
     ShoppingList list,
     AppUser user,
     String type, {
@@ -59,25 +62,35 @@ class FirestoreListRepository implements ListRepository {
     String? listName,
   }) {
     final ref = _list(list.id).collection(Paths.activities).doc();
-    batch.set(ref, {
+    ref.set({
       'type': type,
       'actorId': user.uid,
-      'actorName': user.displayName,
-      'productName': productName,
+      'actorName': _clip(user.displayName, 80),
+      'productName': _clip(productName, 100),
       'listId': list.id,
-      'listName': listName ?? list.name,
+      'listName': _clip(listName ?? list.name, 80),
       'memberIds': memberIds ?? list.memberIds,
       'createdAt': FieldValue.serverTimestamp(),
       // Firestore TTL policy on this field removes the entry after 90 days.
       'expireAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 90))),
-    });
+    }).catchError((Object _) {});
+  }
+
+  static String _clip(String v, int max) => v.length <= max ? v : v.substring(0, max);
+
+  /// Commits [batch], then logs the activity separately.
+  Future<void> _commitThenLog(WriteBatch batch, void Function() log) {
+    final done = batch.commit();
+    log();
+    return done;
   }
 
   DocumentReference<Map<String, dynamic>> _expenseRef(String listId, String productId) =>
       _db.collection(Paths.expenses).doc('${listId}_$productId');
 
-  DocumentReference<Map<String, dynamic>> _statsRef(String uid, DateTime when) =>
-      _db.collection(Paths.users).doc(uid).collection(Paths.monthlyStats).doc(monthKey(when));
+  /// [month] is a "YYYY-MM" key; see [Product.purchaseMonthKey].
+  DocumentReference<Map<String, dynamic>> _statsRef(String uid, String month) =>
+      _db.collection(Paths.users).doc(uid).collection(Paths.monthlyStats).doc(month);
 
   // ---------------------------------------------------------------- lists
 
@@ -112,10 +125,10 @@ class FirestoreListRepository implements ListRepository {
       itemCount: 0,
       purchasedCount: 0,
     );
-    _logActivity(batch, created, user, 'created_list');
     batch.commit().catchError((Object e) async {
       await onError?.call(e);
     });
+    _logActivity(created, user, 'created_list');
     return ref.id;
   }
 
@@ -220,8 +233,7 @@ class FirestoreListRepository implements ListRepository {
       'estimatedTotal': FieldValue.increment(draft.estimatedPrice ?? 0),
       ..._touch(user),
     });
-    _logActivity(batch, list, user, 'added', productName: draft.name.trim());
-    return batch.commit();
+    return _commitThenLog(batch, () => _logActivity(list, user, 'added', productName: draft.name.trim()));
   }
 
   @override
@@ -262,7 +274,7 @@ class FirestoreListRepository implements ListRepository {
       final newPrice = actualPrice ?? draft.estimatedPrice ?? 0;
       final changedCategory = draft.categoryId != product.categoryId;
       if (newPrice != oldPrice || changedCategory) {
-        final when = product.purchasedAt ?? DateTime.now();
+        final month = product.purchaseMonthKey(DateTime.now());
         listChanges['actualTotal'] = FieldValue.increment(newPrice - oldPrice);
         batch.update(_expenseRef(list.id, product.id), {'amount': newPrice, 'categoryId': draft.categoryId, 'productName': draft.name.trim()});
         final byCategory = <String, dynamic>{
@@ -273,7 +285,7 @@ class FirestoreListRepository implements ListRepository {
             draft.categoryId: FieldValue.increment(newPrice - oldPrice),
         };
         batch.set(
-          _statsRef(user.uid, when),
+          _statsRef(user.uid, month),
           {'totalSpent': FieldValue.increment(newPrice - oldPrice), 'byCategory': byCategory},
           SetOptions(merge: true),
         );
@@ -292,8 +304,12 @@ class FirestoreListRepository implements ListRepository {
 
     if (purchased) {
       final price = product.effectivePrice;
+      // The month is decided on this phone now and stored, so undo, edit and
+      // remove adjust the same month even if the sync happens next month.
+      final month = monthKey(now);
       batch.update(productRef, {
         'isPurchased': true,
+        'purchaseMonth': month,
         'purchasedBy': user.uid,
         'purchasedByName': user.displayName,
         'purchasedAt': FieldValue.serverTimestamp(),
@@ -313,11 +329,11 @@ class FirestoreListRepository implements ListRepository {
         'payerId': user.uid,
         'amount': price,
         'categoryId': product.categoryId,
-        'month': monthKey(now),
+        'month': month,
         'purchasedAt': FieldValue.serverTimestamp(),
       });
       batch.set(
-        _statsRef(user.uid, now),
+        _statsRef(user.uid, month),
         {
           'totalSpent': FieldValue.increment(price),
           'byCategory': {product.categoryId: FieldValue.increment(price)},
@@ -325,14 +341,14 @@ class FirestoreListRepository implements ListRepository {
         },
         SetOptions(merge: true),
       );
-      _logActivity(batch, list, user, 'bought', productName: product.name);
     } else {
       // Undo is only allowed for the buyer (the UI enforces it; rules too),
       // because the expense record and monthly stats belong to the buyer.
       final price = product.effectivePrice;
-      final when = product.purchasedAt ?? now;
+      final month = product.purchaseMonthKey(now);
       batch.update(productRef, {
         'isPurchased': false,
+        'purchaseMonth': FieldValue.delete(),
         'purchasedBy': FieldValue.delete(),
         'purchasedByName': FieldValue.delete(),
         'purchasedAt': FieldValue.delete(),
@@ -346,7 +362,7 @@ class FirestoreListRepository implements ListRepository {
       });
       batch.delete(_expenseRef(list.id, product.id));
       batch.set(
-        _statsRef(user.uid, when),
+        _statsRef(user.uid, month),
         {
           'totalSpent': FieldValue.increment(-price),
           'byCategory': {product.categoryId: FieldValue.increment(-price)},
@@ -354,9 +370,8 @@ class FirestoreListRepository implements ListRepository {
         },
         SetOptions(merge: true),
       );
-      _logActivity(batch, list, user, 'unbought', productName: product.name);
     }
-    return batch.commit();
+    return _commitThenLog(batch, () => _logActivity(list, user, purchased ? 'bought' : 'unbought', productName: product.name));
   }
 
   @override
@@ -373,10 +388,10 @@ class FirestoreListRepository implements ListRepository {
       changes['actualTotal'] = FieldValue.increment(-product.effectivePrice);
       // Same ownership rule as undo: the buyer removes their own expense.
       if (product.purchasedBy == user.uid) {
-        final when = product.purchasedAt ?? DateTime.now();
+        final month = product.purchaseMonthKey(DateTime.now());
         batch.delete(_expenseRef(list.id, product.id));
         batch.set(
-          _statsRef(user.uid, when),
+          _statsRef(user.uid, month),
           {
             'totalSpent': FieldValue.increment(-product.effectivePrice),
             'byCategory': {product.categoryId: FieldValue.increment(-product.effectivePrice)},
@@ -387,7 +402,6 @@ class FirestoreListRepository implements ListRepository {
       }
     }
     batch.update(_list(list.id), changes);
-    _logActivity(batch, list, user, 'removed', productName: product.name);
-    return batch.commit();
+    return _commitThenLog(batch, () => _logActivity(list, user, 'removed', productName: product.name));
   }
 }

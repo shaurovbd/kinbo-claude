@@ -31,3 +31,6 @@ firebase_options.dart
 .vscode/
 *.iml
 .DS_Store
+
+# Rules tests (Node)
+test/rules/node_modules/

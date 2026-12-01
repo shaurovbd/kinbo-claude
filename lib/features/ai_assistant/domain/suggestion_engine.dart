@@ -1,4 +1,5 @@
 import '../../shopping_lists/domain/models.dart';
+import '../../../core/utils/formatters.dart';
 
 /// On-device, rule-based shopping assistant. No network, no API keys: it
 /// only looks at the user's own purchase history and monthly totals.
@@ -48,9 +49,13 @@ abstract final class SuggestionEngine {
   /// Key used to compare names: trimmed, lower case, single spaces, and
   /// English or Banglish words mapped to the Bangla name.
   static String normalize(String name) {
-    final key = name.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
-    return _synonyms[key] ?? key;
+    final key = normalizeBangla(name.trim().toLowerCase()).replaceAll(RegExp(r'\s+'), ' ');
+    return _synonymsNormalized[key] ?? key;
   }
+
+  static final _synonymsNormalized = {
+    for (final e in _synonyms.entries) normalizeBangla(e.key): normalizeBangla(e.value),
+  };
 
   static bool sameItem(String a, String b) => normalize(a) == normalize(b);
 

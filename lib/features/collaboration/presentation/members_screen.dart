@@ -61,12 +61,28 @@ class MembersScreen extends ConsumerWidget {
             Text(s.membersCount(formatNumber(ids.length, bengaliDigits: ref.watch(bnDigitsProvider))), style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             if (isOwner) ...[
+              _LegacyCodeCleanup(list: list),
               FilledButton.icon(
                 onPressed: () => _invite(context, ref, list, user),
                 icon: const Icon(Icons.person_add_alt_1),
                 label: Text(s.inviteMember),
               ),
-              const SizedBox(height: 16),
+              TextButton.icon(
+                onPressed: () async {
+                  final ok = await confirm(context,
+                      title: s.revokeInvites, body: s.revokeInvitesConfirm, confirmLabel: s.revoke, cancelLabel: s.cancel, destructive: true);
+                  if (!ok || !context.mounted) return;
+                  try {
+                    await ref.read(collaborationRepositoryProvider).revokeInvites(list);
+                    if (context.mounted) showMessage(context, s.invitesRevoked);
+                  } catch (e) {
+                    if (context.mounted) showMessage(context, withErrorCode(s.somethingWrong, e));
+                  }
+                },
+                icon: const Icon(Icons.link_off),
+                label: Text(s.revokeInvites),
+              ),
+              const SizedBox(height: 8),
             ],
             Card(
               clipBehavior: Clip.antiAlias,
@@ -185,6 +201,29 @@ Future<void> showInviteCode(BuildContext context, WidgetRef ref, ShoppingList li
       ],
     ),
   );
+}
+
+/// Removes the readable `joinCode` left on lists by earlier versions, once,
+/// when the owner opens the members screen.
+class _LegacyCodeCleanup extends ConsumerStatefulWidget {
+  const _LegacyCodeCleanup({required this.list});
+  final ShoppingList list;
+
+  @override
+  ConsumerState<_LegacyCodeCleanup> createState() => _LegacyCodeCleanupState();
+}
+
+class _LegacyCodeCleanupState extends ConsumerState<_LegacyCodeCleanup> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.list.hasLegacyJoinCode) {
+      ref.read(collaborationRepositoryProvider).removeLegacyJoinCode(widget.list).catchError((Object _) {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _MemberTile extends ConsumerWidget {
