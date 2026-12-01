@@ -118,18 +118,25 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      child: Row(children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, color: HomeColors.of(context).ink),
-          ),
+      // The button moves below the title when large text leaves no room.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, color: HomeColors.of(context).ink),
+            ),
+            trailing,
+          ],
         ),
-        trailing,
-      ]),
+      ),
     );
   }
 }
