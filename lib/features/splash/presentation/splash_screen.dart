@@ -20,6 +20,7 @@ class SplashScreen extends StatefulWidget {
     this.failed = false,
     this.onRetry,
     this.onReadyToPaint,
+    this.minVisible = const Duration(milliseconds: 2500),
   });
 
   final AppStrings strings;
@@ -27,6 +28,10 @@ class SplashScreen extends StatefulWidget {
   final VoidCallback onIntroDone;
   final VoidCallback? onRetry;
   final VoidCallback? onReadyToPaint;
+
+  /// How long the splash stays at least, so people can take it in. The intro
+  /// animation is part of this time.
+  final Duration minVisible;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -61,6 +66,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     ]);
     widget.onReadyToPaint?.call();
     if (!mounted) return;
+    final hold = Future<void>.delayed(widget.minVisible);
     _spin.repeat();
     if (reduceMotion) {
       _intro.value = 1;
@@ -72,6 +78,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         return;
       }
     }
+    await hold;
     if (mounted) widget.onIntroDone();
   }
 

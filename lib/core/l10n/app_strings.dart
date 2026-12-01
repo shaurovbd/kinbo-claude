@@ -82,6 +82,18 @@ class AppStrings {
   String get quickAddNoList => t('আগে একটা লিস্ট বানান', 'Create a list first');
   String addedTo(String list) => t('"$list"-এ যোগ হয়েছে', 'Added to "$list"');
 
+  String get homeLists => t('চলমান লিস্ট', 'Current lists');
+  String get spendingNews => t('খরচের খবর', 'Spending');
+  String get thisWeek => t('এই সপ্তাহে', 'This week');
+  String boughtOf(String done, String total) => t('$done/$total কেনা', '$done/$total bought');
+  String get budget => t('বাজেট', 'Budget');
+  String get left => t('বাকি', 'Left');
+
+  /// Saturday first, as weeks run in Bangladesh.
+  List<String> get weekDays => bn
+      ? const ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র']
+      : const ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
   // Lists
   String get newList => t('নতুন লিস্ট', 'New list');
   String get listName => t('লিস্টের নাম', 'List name');
