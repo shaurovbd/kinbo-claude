@@ -113,6 +113,7 @@ class AppStrings {
   String boughtBy(String n) => t('কিনেছে: $n', 'Bought by $n');
   String markBought(String n) => t('কেনা হয়েছে: $n', 'Mark bought: $n');
   String unmarkBought(String n) => t('কেনা বাতিল: $n', 'Unmark: $n');
+  String get alreadyBoughtByOther => t('এটা অন্য কেউ কিনে ফেলেছে', 'Someone else already bought this');
   String get onlyBuyerCanUndo => t('যিনি কিনেছেন শুধু তিনিই এটা বাতিল করতে পারবেন।', 'Only the buyer can undo this.');
   String get editProduct => t('পণ্য এডিট', 'Edit item');
   String get productName => t('পণ্যের নাম', 'Item name');

@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -292,7 +293,16 @@ class _ProductRow extends ConsumerWidget {
         if (p.isPurchased) showMessage(context, s.onlyBuyerCanUndo);
         return;
       }
-      fireAndReport(context, repo.setPurchased(list, p, !p.isPurchased, user), s.somethingWrong);
+      final buying = !p.isPurchased;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      repo.setPurchased(list, p, buying, user).catchError((Object e) {
+        // The rules reject buying an item someone else already bought (it
+        // would be counted twice). Say so plainly.
+        final text = buying && e is FirebaseException && e.code == 'permission-denied'
+            ? s.alreadyBoughtByOther
+            : withErrorCode(s.somethingWrong, e);
+        messenger?.showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+      });
     }
 
     Future<void> edit() async {
