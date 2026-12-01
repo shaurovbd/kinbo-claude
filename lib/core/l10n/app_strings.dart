@@ -137,6 +137,14 @@ class AppStrings {
   String get voiceExample => t('যেমন: "দুই কেজি চাল আর এক হালি ডিম"', 'e.g. "2 kg rice and a dozen eggs"');
   String get voiceUnavailable => t('এই ফোনে ভয়েস চালু করা যায়নি। মাইক্রোফোনের অনুমতি দিন বা Google অ্যাপ আপডেট করুন।',
       'Voice input is not available. Allow the microphone or update the Google app.');
+  String get voiceNothingHeard => t('কিছু শুনতে পাইনি — মাইকে চাপ দিয়ে আবার বলুন', 'Heard nothing — tap the mic and try again');
+  String get voiceNoPermission => t('মাইক্রোফোনের অনুমতি নেই। Settings › Apps › Kinbo › Permissions-এ Microphone চালু করুন।',
+      'No microphone permission. Turn on Microphone in Settings › Apps › Kinbo › Permissions.');
+  String get voiceNetwork => t('ইন্টারনেট লাগবে, সংযোগ দেখে আবার চেষ্টা করুন', 'Needs internet; check the connection and try again');
+  String get voiceNoLanguage => t('এই ফোনের ভয়েস সার্ভিসে বাংলা নেই। Google অ্যাপে বাংলা (বাংলাদেশ) যোগ করুন।',
+      'This phone\'s speech service has no Bangla. Add Bangla in the Google app.');
+  String get voiceKeyboardTip => t('বিকল্প: লেখার বক্সে কিবোর্ডের মাইক 🎤 চেপেও বলতে পারেন',
+      'Tip: you can also use the keyboard\'s mic 🎤 in the text box');
   String get voiceError => t('শুনতে সমস্যা হয়েছে, আবার চেষ্টা করুন', 'Could not hear that, try again');
   String addItems(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
   String addedCount(String n, String list) => t('$n-টি পণ্য "$list"-এ যোগ হয়েছে', '$n items added to "$list"');

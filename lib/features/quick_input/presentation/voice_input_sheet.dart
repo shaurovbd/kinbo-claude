@@ -46,42 +46,92 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
     super.dispose();
   }
 
+  // Last recognizer status and error code, shown small under the message so a
+  // screenshot tells what the phone's speech service did.
+  String _diag = '';
+  bool _triedDefaultLocale = false;
+
+  void _fail(String message, String code) {
+    if (!mounted) return;
+    setState(() {
+      _listening = false;
+      _error = message;
+      _diag = code;
+    });
+  }
+
+  String _messageFor(String code) {
+    final s = ref.read(stringsProvider);
+    return switch (code) {
+      'error_no_match' || 'error_speech_timeout' => s.voiceNothingHeard,
+      'error_permission' || 'error_insufficient_permissions' => s.voiceNoPermission,
+      'error_network' || 'error_network_timeout' || 'error_server' || 'error_server_disconnected' => s.voiceNetwork,
+      'error_language_not_supported' || 'error_language_unavailable' => s.voiceNoLanguage,
+      _ => s.voiceError,
+    };
+  }
+
   Future<void> _start() async {
     final s = ref.read(stringsProvider);
     setState(() {
       _error = null;
       _heard = '';
+      _diag = '';
     });
-    final available = await _speech.initialize(
-      onStatus: (status) {
-        if (!mounted) return;
-        if (status == 'done' || status == 'notListening') setState(() => _listening = false);
-      },
-      onError: (SpeechRecognitionError e) {
-        if (!mounted) return;
-        setState(() {
-          _listening = false;
-          // "No match" just means silence; anything else is worth showing.
-          if (e.errorMsg != 'error_no_match' && e.errorMsg != 'error_speech_timeout') _error = '${s.voiceError} (${e.errorMsg})';
-        });
-      },
-    );
-    if (!mounted) return;
-    if (!available) {
-      setState(() => _error = s.voiceUnavailable);
+    bool available;
+    try {
+      available = await _speech
+          .initialize(
+            onStatus: (status) {
+              if (!mounted) return;
+              setState(() {
+                _diag = status;
+                if (status == 'listening') _listening = true;
+                if (status == 'done' || status == 'notListening') _listening = false;
+              });
+            },
+            onError: (SpeechRecognitionError e) {
+              if (!mounted) return;
+              // A Bangla recognizer the phone does not have: try the phone's own language once.
+              final language = e.errorMsg == 'error_language_not_supported' || e.errorMsg == 'error_language_unavailable';
+              if (language && _localeId != null && !_triedDefaultLocale) {
+                _triedDefaultLocale = true;
+                _localeId = null;
+                Future.microtask(_start);
+                return;
+              }
+              _fail(_messageFor(e.errorMsg), e.errorMsg);
+            },
+            // Xiaomi/HyperOS and some other phones do not declare a default
+            // recognizer properly; look it up instead. No Bluetooth permission needed.
+            options: [SpeechToText.androidIntentLookup, SpeechToText.androidNoBluetooth],
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (e) {
+      _fail(s.voiceUnavailable, e.runtimeType.toString());
       return;
     }
-    _localeId ??= await _pickLocale();
-    await _speech.listen(
-      localeId: _localeId,
-      listenFor: const Duration(seconds: 30),
-      pauseFor: const Duration(seconds: 4),
-      listenOptions: SpeechListenOptions(partialResults: true, listenMode: ListenMode.dictation, cancelOnError: true),
-      onResult: (r) {
-        if (mounted) setState(() => _heard = r.recognizedWords);
-      },
-    );
-    if (mounted) setState(() => _listening = true);
+    if (!mounted) return;
+    if (!available) {
+      _fail(await _speech.hasPermission ? s.voiceUnavailable : s.voiceNoPermission, 'init=false');
+      return;
+    }
+    if (!_triedDefaultLocale) _localeId ??= await _pickLocale();
+    try {
+      await _speech.listen(
+        localeId: _localeId,
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
+        listenOptions: SpeechListenOptions(partialResults: true, listenMode: ListenMode.dictation, cancelOnError: true),
+        onResult: (r) {
+          if (mounted) setState(() => _heard = r.recognizedWords);
+        },
+      );
+    } catch (e) {
+      _fail(s.voiceError, e.runtimeType.toString());
+      return;
+    }
+    if (mounted && _error == null) setState(() => _listening = true);
   }
 
   /// Bangla recognizer when the app is in Bangla and the phone has one.
@@ -130,6 +180,15 @@ class _VoiceSheetState extends ConsumerState<_VoiceSheet> {
           textAlign: TextAlign.center,
           style: theme.textTheme.titleSmall?.copyWith(color: _error != null ? scheme.error : scheme.onSurfaceVariant),
         ),
+        if (_error != null) ...[
+          const SizedBox(height: 6),
+          Text(s.voiceKeyboardTip, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+        ],
+        if (_diag.isNotEmpty || _localeId != null) ...[
+          const SizedBox(height: 4),
+          Text('${_localeId ?? 'default'} · $_diag',
+              textAlign: TextAlign.center, style: theme.textTheme.labelSmall?.copyWith(color: scheme.outline)),
+        ],
         if (_heard.isEmpty && _error == null) ...[
           const SizedBox(height: 6),
           Text(s.voiceExample, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
