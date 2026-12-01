@@ -110,5 +110,21 @@ void main() {
       expect(items.map((d) => d.name).toList(), ['চাল', 'ডিম']);
     });
   });
+
+  test('typed list from the phone test: three items', () {
+    final items = QuickParser.parseMany('১,২০০ গ্রাম চিনি, ২ কেজি চাল আর ডালিম');
+    expect(items.map((d) => d.name).toList(), ['চিনি', 'চাল', 'ডালিম']);
+    expect(items[0].quantity, 1200);
+    expect(items[0].unit, 'g');
+    expect(items[1].quantity, 2);
+    expect(items[1].unit, 'kg');
+    expect(items[2].categoryId, 'fruits');
+  });
+
+  test('a single typed item is unchanged', () {
+    final items = QuickParser.parseMany('২ কেজি চাল');
+    expect(items, hasLength(1));
+    expect(items.single.name, 'চাল');
+  });
 }
 

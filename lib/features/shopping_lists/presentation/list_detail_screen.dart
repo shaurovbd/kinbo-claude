@@ -408,16 +408,26 @@ class _AddBarState extends ConsumerState<_AddBar> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final s = ref.read(stringsProvider);
+    final bn = ref.read(bnDigitsProvider);
     final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
-    final draft = SuggestionEngine.withLearnedCategory(QuickParser.parse(text), history);
+    // "চিনি, ২ কেজি চাল আর ডিম" becomes three items, as with voice input.
+    final drafts = QuickParser.parseMany(text).map((d) => SuggestionEngine.withLearnedCategory(d, history)).toList();
+    if (drafts.isEmpty) return;
     final existing = ref.read(productsProvider(widget.list.id)).valueOrNull ?? const <Product>[];
-    final duplicate = existing.any((p) => !p.isPurchased && SuggestionEngine.sameItem(p.name, draft.name));
-    if (duplicate) {
+    final duplicates = drafts
+        .where((d) => existing.any((p) => !p.isPurchased && SuggestionEngine.sameItem(p.name, d.name)))
+        .map((d) => d.name)
+        .toList();
+    if (duplicates.isNotEmpty) {
       final ok = await confirm(context,
-          title: draft.name, body: s.possibleDuplicate, confirmLabel: s.addAnyway, cancelLabel: s.cancel);
+          title: duplicates.join(', '), body: s.possibleDuplicate, confirmLabel: s.addAnyway, cancelLabel: s.cancel);
       if (!ok || !mounted) return;
     }
-    fireAndReport(context, ref.read(listRepositoryProvider).addProduct(widget.list, draft, widget.user), s.somethingWrong);
+    final repo = ref.read(listRepositoryProvider);
+    for (final draft in drafts) {
+      fireAndReport(context, repo.addProduct(widget.list, draft, widget.user), s.somethingWrong);
+    }
+    if (drafts.length > 1) showMessage(context, s.addedCount(formatNumber(drafts.length, bengaliDigits: bn), widget.list.name));
     _controller.clear();
     _focus.requestFocus();
   }
