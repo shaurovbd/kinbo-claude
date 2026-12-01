@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../firebase/firebase_providers.dart';
 import '../domain/app_user.dart';
+import '../../../core/utils/safe_parse.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository(this._auth, this._db);
@@ -146,7 +147,7 @@ class FirebaseAuthRepository implements AuthRepository {
         final lists = await _db.collection(Paths.lists).where('memberIds', arrayContains: uid).get();
         for (final doc in lists.docs) {
           final data = doc.data();
-          final members = List<String>.from(data['memberIds'] as List? ?? const []);
+          final members = strList(data['memberIds']);
           final others = members.where((m) => m != uid).toList();
           if (data['ownerId'] == uid && others.isEmpty) {
             await _deleteSubcollection(doc.reference.collection(Paths.products));

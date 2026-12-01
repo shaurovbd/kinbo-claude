@@ -15,6 +15,7 @@ import '../domain/models.dart';
 import '../domain/quick_parser.dart';
 import '../../ai_assistant/domain/suggestion_engine.dart';
 import '../../ai_assistant/presentation/assistant_providers.dart';
+import '../../barcode_scanner/data/catalog_repository.dart';
 import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
@@ -318,7 +319,13 @@ class _ProductRow extends ConsumerWidget {
         fireAndReport(context, repo.removeProduct(list, p, user), s.somethingWrong);
         showMessage(context, s.removed);
       } else if (result.draft != null) {
-        fireAndReport(context, repo.updateProduct(list, p, result.draft!, user, actualPrice: result.actualPrice), s.somethingWrong);
+        final d = result.draft!;
+        fireAndReport(context, repo.updateProduct(list, p, d, user, actualPrice: result.actualPrice), s.somethingWrong);
+        // A renamed scanned item also corrects what the barcode means.
+        final code = p.barcode;
+        if (code != null && (d.name.trim() != p.name || d.categoryId != p.categoryId || d.unit != p.unit)) {
+          ref.read(catalogRepositoryProvider).correct(code, name: d.name, categoryId: d.categoryId, unit: d.unit, uid: user.uid);
+        }
       }
     }
 

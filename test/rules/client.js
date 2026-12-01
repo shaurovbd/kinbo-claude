@@ -29,13 +29,26 @@ export const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).pa
 const listRef = (db, id) => doc(db, 'shoppingLists', id);
 const productRef = (db, listId, id) => doc(db, 'shoppingLists', listId, 'products', id);
 const expenseRef = (db, listId, productId) => doc(db, 'expenses', `${listId}_${productId}`);
-const statsRef = (db, uid, date) => doc(db, 'users', uid, 'monthlyStats', monthKey(date));
+const statsRef = (db, uid, month) => doc(db, 'users', uid, 'monthlyStats', month);
+/** Same rule as purchaseMonthFor() in models.dart. */
+export function purchaseMonthOf(product, now = new Date()) {
+  const ok = typeof product.purchaseMonth === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(product.purchaseMonth);
+  if (!product.purchasedAt) return ok ? product.purchaseMonth : monthKey(now);
+  const fromTime = monthKey(product.purchasedAt);
+  if (!ok) return fromTime;
+  const idx = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7));
+  return Math.abs(idx(product.purchaseMonth) - idx(fromTime)) <= 1 ? product.purchaseMonth : fromTime;
+}
 
 const touch = (user) => ({ updatedAt: serverTimestamp(), updatedBy: user.uid });
 
-/** `list` is what the client knows: { id, name, memberIds }. */
-function logActivity(db, batch, list, user, type, productName = '') {
-  batch.set(doc(collection(db, 'shoppingLists', list.id, 'activities')), {
+/**
+ * `list` is what the client knows: { id, name, memberIds }. Written on its
+ * own after the real change (issue 5), so its failure cannot undo it.
+ * Returns the activity write so tests can check it.
+ */
+export function logActivity(db, list, user, type, productName = '') {
+  return setDoc(doc(collection(db, 'shoppingLists', list.id, 'activities')), {
     type,
     actorId: user.uid,
     actorName: user.name,
@@ -46,6 +59,12 @@ function logActivity(db, batch, list, user, type, productName = '') {
     createdAt: serverTimestamp(),
     expireAt: Timestamp.fromDate(new Date(Date.now() + 90 * 864e5)),
   });
+}
+
+/** The change's batch, then the activity on its own (like the app). */
+async function commitThenLog(batch, log) {
+  await batch.commit();
+  await log().catch(() => {});
 }
 
 // ------------------------------------------------------------------ lists
@@ -66,8 +85,7 @@ export function createList(db, user, id, name) {
     createdAt: serverTimestamp(),
     ...touch(user),
   });
-  logActivity(db, batch, { id, name, memberIds: [user.uid] }, user, 'created_list');
-  return batch.commit();
+  return commitThenLog(batch, () => logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list'));
 }
 
 export const renameList = (db, user, list, name) => updateDoc(listRef(db, list.id), { name, ...touch(user) });
@@ -153,8 +171,7 @@ export function addProduct(db, user, list, productId, draft) {
     estimatedTotal: increment(draft.estimatedPrice ?? 0),
     ...touch(user),
   });
-  logActivity(db, batch, list, user, 'added', draft.name);
-  return batch.commit();
+  return commitThenLog(batch, () => logActivity(db, list, user, 'added', draft.name));
 }
 
 /** `product` is what the client knows about the item before the edit. */
@@ -191,7 +208,7 @@ export function updateProduct(db, user, list, product, draft, actualPrice) {
       const byCategory = changedCategory
         ? { [product.categoryId]: increment(-oldPrice), [draft.categoryId]: increment(newPrice) }
         : { [draft.categoryId]: increment(newPrice - oldPrice) };
-      batch.set(statsRef(db, user.uid, product.purchasedAt ?? new Date()), { totalSpent: increment(newPrice - oldPrice), byCategory }, { merge: true });
+      batch.set(statsRef(db, user.uid, purchaseMonthOf(product)), { totalSpent: increment(newPrice - oldPrice), byCategory }, { merge: true });
     }
   }
   batch.update(listRef(db, list.id), listChanges);
@@ -201,9 +218,11 @@ export function updateProduct(db, user, list, product, draft, actualPrice) {
 export function buy(db, user, list, product) {
   const price = product.actualPrice ?? product.estimatedPrice ?? 0;
   const now = new Date();
+  const month = monthKey(now);
   const batch = writeBatch(db);
   batch.update(productRef(db, list.id, product.id), {
     isPurchased: true,
+    purchaseMonth: month,
     purchasedBy: user.uid,
     purchasedByName: user.name,
     purchasedAt: serverTimestamp(),
@@ -219,16 +238,15 @@ export function buy(db, user, list, product) {
     payerId: user.uid,
     amount: price,
     categoryId: product.categoryId,
-    month: monthKey(now),
+    month,
     purchasedAt: serverTimestamp(),
   });
   batch.set(
-    statsRef(db, user.uid, now),
+    statsRef(db, user.uid, month),
     { totalSpent: increment(price), byCategory: { [product.categoryId]: increment(price) }, purchaseCount: increment(1) },
     { merge: true },
   );
-  logActivity(db, batch, list, user, 'bought', product.name);
-  return batch.commit();
+  return commitThenLog(batch, () => logActivity(db, list, user, 'bought', product.name));
 }
 
 export function undoBuy(db, user, list, product) {
@@ -236,6 +254,7 @@ export function undoBuy(db, user, list, product) {
   const batch = writeBatch(db);
   batch.update(productRef(db, list.id, product.id), {
     isPurchased: false,
+    purchaseMonth: deleteField(),
     purchasedBy: deleteField(),
     purchasedByName: deleteField(),
     purchasedAt: deleteField(),
@@ -245,12 +264,11 @@ export function undoBuy(db, user, list, product) {
   batch.update(listRef(db, list.id), { purchasedCount: increment(-1), actualTotal: increment(-price), ...touch(user) });
   batch.delete(expenseRef(db, list.id, product.id));
   batch.set(
-    statsRef(db, user.uid, product.purchasedAt ?? new Date()),
+    statsRef(db, user.uid, purchaseMonthOf(product)),
     { totalSpent: increment(-price), byCategory: { [product.categoryId]: increment(-price) }, purchaseCount: increment(-1) },
     { merge: true },
   );
-  logActivity(db, batch, list, user, 'unbought', product.name);
-  return batch.commit();
+  return commitThenLog(batch, () => logActivity(db, list, user, 'unbought', product.name));
 }
 
 export function removeProduct(db, user, list, product) {
@@ -264,15 +282,14 @@ export function removeProduct(db, user, list, product) {
     if (product.purchasedBy === user.uid) {
       batch.delete(expenseRef(db, list.id, product.id));
       batch.set(
-        statsRef(db, user.uid, product.purchasedAt ?? new Date()),
+        statsRef(db, user.uid, purchaseMonthOf(product)),
         { totalSpent: increment(-price), byCategory: { [product.categoryId]: increment(-price) }, purchaseCount: increment(-1) },
         { merge: true },
       );
     }
   }
   batch.update(listRef(db, list.id), changes);
-  logActivity(db, batch, list, user, 'removed', product.name);
-  return batch.commit();
+  return commitThenLog(batch, () => logActivity(db, list, user, 'removed', product.name));
 }
 
 // ------------------------------------------------------------------ collaboration

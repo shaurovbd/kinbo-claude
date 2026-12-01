@@ -463,3 +463,98 @@ describe('activity feed', () => {
     await assertFails(getDocs(collection(db(BOB), 'shoppingLists', list.id, 'activities')));
   });
 });
+
+describe('issue 5 — a stale member list only loses the activity entry', () => {
+  test('item added from a phone that has not seen a new member yet', async () => {
+    await assertSucceeds(app.createList(db(ALICE), ALICE, 'L1', 'Weekly'));
+    const stale = await view('L1'); // Alice's phone: only [alice]
+    await assertSucceeds(app.createInvite(db(ALICE), ALICE, stale, 'EDITCODE', 'editor'));
+    await assertSucceeds(app.join(db(BOB), BOB, 'EDITCODE'));
+    // The item and the totals still go through...
+    await assertSucceeds(app.addProduct(db(ALICE), ALICE, stale, 'P1', { name: 'ডিম', estimatedPrice: 50 }));
+    const p = await getDoc(doc(db(ALICE), 'shoppingLists', 'L1', 'products', 'P1'));
+    if (!p.exists()) throw new Error('item was lost');
+    // ...while the separately written activity with stale memberIds is refused.
+    await assertFails(app.logActivity(db(ALICE), stale, ALICE, 'added', 'ডিম'));
+  });
+
+  test('activity fields must have the right types', async () => {
+    const list = await sharedList();
+    const bad = (fields) =>
+      setDoc(doc(collection(raw(BOB), 'shoppingLists', 'L1', 'activities')), {
+        type: 'added', actorId: 'bob', actorName: 'Bob', productName: 'x', listId: 'L1', listName: 'Weekly',
+        memberIds: list.memberIds, ...fields,
+      });
+    await assertSucceeds(bad({}));
+    await assertFails(bad({ type: 7 }));
+    await assertFails(bad({ actorName: { evil: true } }));
+    await assertFails(bad({ productName: 'x'.repeat(500) }));
+    await assertFails(bad({ extra: 'field' }));
+  });
+});
+
+describe('issue 7 — purchase month', () => {
+  test('buying stores the month; buyer cannot change it later', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    const p = await item('L1', 'P1');
+    if (p.purchaseMonth !== app.monthKey(new Date())) throw new Error(`purchaseMonth=${p.purchaseMonth}`);
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1', 'products', 'P1'), { purchaseMonth: '2020-01' }));
+    await assertFails(updateDoc(doc(raw(ALICE), 'shoppingLists', 'L1', 'products', 'P1'), { purchaseMonth: '2020-01' }));
+  });
+
+  test('a malformed month is refused when buying', async () => {
+    const list = await listWithItem();
+    const ref = doc(raw(BOB), 'shoppingLists', list.id, 'products', 'P1');
+    await assertFails(updateDoc(ref, { isPurchased: true, purchasedBy: 'bob', purchaseMonth: 'December' }));
+    await assertFails(updateDoc(ref, { isPurchased: true, purchasedBy: 'bob', purchaseMonth: 202612 }));
+  });
+
+  test('older apps that send no month can still buy and undo', async () => {
+    const list = await listWithItem();
+    const ref = doc(raw(BOB), 'shoppingLists', list.id, 'products', 'P1');
+    await assertSucceeds(updateDoc(ref, { isPurchased: true, purchasedBy: 'bob', purchasedByName: 'Bob', actualPrice: 100 }));
+    await assertSucceeds(updateDoc(ref, { isPurchased: false, purchasedBy: deleteField(), purchasedByName: deleteField(), actualPrice: deleteField() }));
+  });
+
+  test('undo reduces the stored month, not the sync month', () => {
+    // Bought offline on 30 Nov, synced on 1 Dec.
+    const p = { purchaseMonth: '2026-11', purchasedAt: new Date('2026-12-01T00:05:00Z') };
+    if (app.purchaseMonthOf(p) !== '2026-11') throw new Error('wrong month');
+    // A stale month left by an older app on a later purchase is ignored.
+    const stale = { purchaseMonth: '2026-01', purchasedAt: new Date('2026-12-01T10:00:00Z') };
+    if (app.purchaseMonthOf(stale) !== '2026-12') throw new Error('stale month used');
+  });
+});
+
+describe('issue 9 — field types', () => {
+  test('list rename must keep a sensible name', async () => {
+    const list = await sharedList();
+    const ref = doc(raw(BOB), 'shoppingLists', list.id);
+    await assertSucceeds(app.renameList(db(BOB), BOB, list, 'নতুন নাম'));
+    await assertFails(updateDoc(ref, { name: 42 }));
+    await assertFails(updateDoc(ref, { name: '' }));
+    await assertFails(updateDoc(ref, { name: 'x'.repeat(81) }));
+    await assertFails(updateDoc(ref, { status: 'deleted' }));
+    await assertFails(updateDoc(ref, { actualTotal: 'lots' }));
+  });
+
+  test('catalog entries must be well-formed', async () => {
+    const ref = (u) => doc(raw(u), 'catalog', '8901234567890');
+    const good = { name: 'মিনিকেট চাল', categoryId: 'grocery', defaultUnit: 'kg', createdBy: 'bob' };
+    await assertFails(setDoc(ref(BOB), { ...good, name: 5 }));
+    await assertFails(setDoc(ref(BOB), { ...good, evil: true }));
+    await assertFails(setDoc(ref(BOB), { ...good, categoryId: ['x'] }));
+    await assertSucceeds(setDoc(ref(BOB), good));
+  });
+
+  test('only the first namer corrects the shared entry; others keep a private one', async () => {
+    const good = { name: 'ভুল নাম', categoryId: 'grocery', defaultUnit: 'kg', createdBy: 'bob' };
+    await assertSucceeds(setDoc(doc(raw(BOB), 'catalog', 'C1234'), good));
+    await assertSucceeds(updateDoc(doc(raw(BOB), 'catalog', 'C1234'), { name: 'সঠিক নাম' }));
+    await assertFails(updateDoc(doc(raw(BOB), 'catalog', 'C1234'), { createdBy: 'dave' }));
+    await assertFails(updateDoc(doc(raw(DAVE), 'catalog', 'C1234'), { name: 'Dave er nam' }));
+    await assertSucceeds(setDoc(doc(raw(DAVE), 'users', 'dave', 'catalog', 'C1234'), { name: 'Dave er nam', categoryId: 'grocery', defaultUnit: 'kg' }));
+    await assertFails(getDoc(doc(raw(BOB), 'users', 'dave', 'catalog', 'C1234')));
+  });
+});

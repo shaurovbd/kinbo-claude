@@ -6,6 +6,7 @@ import '../../../firebase/firebase_providers.dart';
 import '../../authentication/domain/app_user.dart';
 import '../../shopping_lists/domain/models.dart';
 import '../domain/collaboration_repository.dart';
+import '../../../core/utils/safe_parse.dart';
 
 class FirestoreCollaborationRepository implements CollaborationRepository {
   FirestoreCollaborationRepository(this._db);
@@ -56,8 +57,9 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
     final data = invite.data();
     if (!invite.exists || data == null) throw const CollaborationFailure('invite-invalid');
 
-    final listId = data['listId'] as String;
-    final expiresAt = (data['expiresAt'] as Timestamp?)?.toDate();
+    final listId = str(data['listId']);
+    if (listId.isEmpty) throw const CollaborationFailure('invite-invalid');
+    final expiresAt = dateOrNull(data['expiresAt']);
     if (expiresAt == null || expiresAt.isBefore(DateTime.now())) {
       throw const CollaborationFailure('invite-expired');
     }

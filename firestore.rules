@@ -25,6 +25,18 @@ service cloud.firestore {
         && request.resource.data.get('memberNames', {})
              .diff(resource.data.get('memberNames', {})).affectedKeys().hasOnly([me()]);
     }
+    // List fields every screen reads; a wrong type would break the app for
+    // all members, so every write must keep them well-formed.
+    function validList(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.get('status', 'active') in ['active', 'archived']
+        && data.get('estimatedTotal', 0) is number
+        && data.get('actualTotal', 0) is number
+        && data.get('itemCount', 0) is int
+        && data.get('purchasedCount', 0) is int
+        && data.memberIds is list
+        && data.roles is map;
+    }
     function isListOwner() {
       return resource.data.ownerId == me() && roleIn(resource.data) == 'owner';
     }
@@ -67,14 +79,13 @@ service cloud.firestore {
         && request.resource.data.ownerId == me()
         && request.resource.data.memberIds == [me()]
         && request.resource.data.roles == {(me()): 'owner'}
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 80;
+        && validList(request.resource.data);
 
       // Ordinary edits (name, status, totals) by owner/editor; membership untouched.
       allow update: if signedIn()
         && roleIn(resource.data) in ['owner', 'editor']
-        && !changed().hasAny(membership());
+        && !changed().hasAny(membership())
+        && validList(request.resource.data);
 
       // Join with a valid invite code. The code itself is not stored on the
       // list (members could read it); the joiner proves it in their own
@@ -97,7 +108,7 @@ service cloud.firestore {
         && !(me() in request.resource.data.get('memberNames', {}));
 
       // The owner manages members, roles and ownership.
-      allow update: if signedIn() && isListOwner();
+      allow update: if signedIn() && isListOwner() && validList(request.resource.data);
       allow delete: if signedIn() && isListOwner();
 
       match /products/{pid} {
@@ -133,14 +144,21 @@ service cloud.firestore {
         function validPurchaseChange() {
           return !bought(resource.data)
             ? (bought(request.resource.data)
-                ? request.resource.data.get('purchasedBy', null) == me()
-                : !changed().hasAny(['purchasedBy', 'purchasedByName', 'purchasedAt', 'actualPrice']))
+                ? request.resource.data.get('purchasedBy', null) == me() && validPurchaseMonth()
+                : !changed().hasAny(['purchasedBy', 'purchasedByName', 'purchasedAt', 'actualPrice', 'purchaseMonth']))
             : (resource.data.get('purchasedBy', null) == me()
                 ? (bought(request.resource.data)
-                    ? !changed().hasAny(['purchasedBy', 'purchasedAt'])
+                    ? !changed().hasAny(['purchasedBy', 'purchasedAt', 'purchaseMonth'])
                     : !('purchasedBy' in request.resource.data))
-                : !changed().hasAny(['isPurchased', 'purchasedBy', 'purchasedByName', 'purchasedAt',
+                : !changed().hasAny(['isPurchased', 'purchasedBy', 'purchasedByName', 'purchasedAt', 'purchaseMonth',
                                      'actualPrice', 'estimatedPrice', 'categoryId']));
+        }
+
+        // "YYYY-MM" chosen by the buyer's phone; optional for older app versions.
+        function validPurchaseMonth() {
+          return !('purchaseMonth' in request.resource.data)
+            || (request.resource.data.purchaseMonth is string
+                && request.resource.data.purchaseMonth.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'));
         }
       }
 
@@ -159,7 +177,13 @@ service cloud.firestore {
           && roleAfter(listId) != null
           && request.resource.data.actorId == me()
           && request.resource.data.listId == listId
-          && request.resource.data.memberIds == getAfter(listPath(listId)).data.memberIds;
+          && request.resource.data.memberIds == getAfter(listPath(listId)).data.memberIds
+          && request.resource.data.keys().hasOnly(['type', 'actorId', 'actorName', 'productName', 'listId',
+                                                   'listName', 'memberIds', 'createdAt', 'expireAt'])
+          && request.resource.data.type is string && request.resource.data.type.size() <= 20
+          && request.resource.data.actorName is string && request.resource.data.actorName.size() <= 80
+          && request.resource.data.get('productName', '') is string && request.resource.data.get('productName', '').size() <= 100
+          && request.resource.data.listName is string && request.resource.data.listName.size() <= 80;
         allow update: if false;
         allow delete: if signedIn() && roleBefore(listId) == 'owner';
       }
@@ -191,7 +215,18 @@ service cloud.firestore {
     // ---- Shared barcode catalog (Phase 8)
     match /catalog/{barcode} {
       allow read: if signedIn();
-      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow create: if signedIn() && request.resource.data.createdBy == me()
+        && request.resource.data.keys().hasOnly(['name', 'categoryId', 'defaultUnit', 'createdBy', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.categoryId is string && request.resource.data.categoryId.size() <= 30
+        && request.resource.data.defaultUnit is string && request.resource.data.defaultUnit.size() <= 10;
+      // Whoever first named a barcode may correct it; others keep a private
+      // correction under users/{uid}/catalog.
+      allow update: if signedIn() && resource.data.createdBy == me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'categoryId', 'defaultUnit'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100
+        && request.resource.data.categoryId is string && request.resource.data.categoryId.size() <= 30
+        && request.resource.data.defaultUnit is string && request.resource.data.defaultUnit.size() <= 10;
     }
   }
 }

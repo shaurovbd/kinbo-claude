@@ -4,6 +4,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../firebase/firebase_providers.dart';
 import '../../shopping_lists/domain/models.dart';
 import '../domain/insights_repository.dart';
+import '../../../core/utils/safe_parse.dart';
 
 class FirestoreInsightsRepository implements InsightsRepository {
   FirestoreInsightsRepository(this._db);
@@ -24,7 +25,7 @@ class FirestoreInsightsRepository implements InsightsRepository {
       .collection('budgets')
       .doc(monthKey(month))
       .snapshots()
-      .map((d) => Budget(amount: d.data()?['amount'] as num?));
+      .map((d) => Budget(amount: numOrNull(d.data()?['amount'])));
 
   @override
   Future<void> setBudget(String uid, DateTime month, num? amount) {
