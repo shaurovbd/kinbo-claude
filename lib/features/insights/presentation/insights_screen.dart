@@ -11,6 +11,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../ai_assistant/domain/suggestion_engine.dart';
+import '../../ai_assistant/presentation/assistant_providers.dart';
 import '../domain/insights_repository.dart';
 import 'insights_providers.dart';
 
@@ -45,6 +47,7 @@ class InsightsScreen extends ConsumerWidget {
         error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(monthStatsProvider(month))),
         data: (m) => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
           _BudgetCard(month: month, isCurrent: isCurrent),
+          if (isCurrent) _TipsCard(month: month),
           const SizedBox(height: 14),
           _CategoryCard(month: month),
           const SizedBox(height: 14),
@@ -338,6 +341,56 @@ class _HistoryCard extends ConsumerWidget {
                 ],
         ),
       ]),
+    );
+  }
+}
+
+/// Rule-based spending tips for the current month (Phase 9).
+class _TipsCard extends ConsumerWidget {
+  const _TipsCard({required this.month});
+  final DateTime month;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(smartOnProvider)) return const SizedBox.shrink();
+    final s = ref.s;
+    final bn = ref.watch(bnDigitsProvider);
+    final lang = ref.watch(settingsProvider).languageCode;
+    final scheme = Theme.of(context).colorScheme;
+    final thisMonth = ref.watch(monthStatsProvider(month)).valueOrNull;
+    final lastMonth = ref.watch(monthStatsProvider(DateTime(month.year, month.month - 1))).valueOrNull;
+    final budget = ref.watch(budgetProvider(month)).valueOrNull;
+    if (thisMonth == null || lastMonth == null) return const SizedBox.shrink();
+
+    final tips = SuggestionEngine.spendingTips(thisMonth: thisMonth, lastMonth: lastMonth, budget: budget?.amount, now: DateTime.now());
+    if (tips.isEmpty) return const SizedBox.shrink();
+    String taka(num v) => formatTaka(v.round(), bengaliDigits: bn);
+    String cat(String? id) => Catalog.category(id).label(lang == 'bn');
+    String text(SpendingTip t) => switch (t.kind) {
+          TipKind.dailyAllowance => s.tipDailyAllowance(taka(t.amount), formatNumber(t.days, bengaliDigits: bn)),
+          TipKind.overPace => s.tipOverPace(taka(t.amount), taka(t.amount2)),
+          TipKind.topCategory => s.tipTopCategory(cat(t.categoryId), formatNumber((t.share * 100).round(), bengaliDigits: bn)),
+          TipKind.categoryRise => s.tipCategoryRise(cat(t.categoryId), taka(t.amount)),
+        };
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.auto_awesome, size: 18, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Text(s.smartTips, style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSecondaryContainer)),
+          ]),
+          for (final t in tips.take(3))
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('• ${text(t)}', style: TextStyle(color: scheme.onSecondaryContainer, height: 1.5)),
+            ),
+        ]),
+      ),
     );
   }
 }

@@ -47,6 +47,14 @@ class FirestoreInsightsRepository implements InsightsRepository {
   });
 
   @override
+  Stream<List<Expense>> watchRecentPurchases(String uid, {int limit = 400}) => _db
+      .collection(Paths.expenses)
+      .where('payerId', isEqualTo: uid)
+      .limit(limit)
+      .snapshots()
+      .map((s) => s.docs.map(Expense.fromDoc).toList());
+
+  @override
   Stream<List<MonthTotal>> watchHistory(String uid, DateTime last, {int count = 6}) {
     final months = [for (var i = count - 1; i >= 0; i--) DateTime(last.year, last.month - i)];
     final keys = months.map(monthKey).toList();

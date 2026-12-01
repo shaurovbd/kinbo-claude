@@ -10,6 +10,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../ai_assistant/domain/suggestion_engine.dart';
+import '../../ai_assistant/presentation/assistant_providers.dart';
 import '../../insights/presentation/insights_providers.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import '../../shopping_lists/domain/quick_parser.dart';
@@ -177,7 +179,12 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
       return;
     }
     final target = lists.first;
-    fireAndReport(context, ref.read(listRepositoryProvider).addProduct(target, QuickParser.parse(text), user), s.somethingWrong);
+    final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
+    fireAndReport(
+      context,
+      ref.read(listRepositoryProvider).addProduct(target, SuggestionEngine.withLearnedCategory(QuickParser.parse(text), history), user),
+      s.somethingWrong,
+    );
     _controller.clear();
     showMessage(context, s.addedTo(target.name));
   }
@@ -195,8 +202,13 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
     final items = await showVoiceInput(context);
     if (items == null || items.isEmpty || !mounted) return;
     final target = lists.first;
+    final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
     for (final draft in items) {
-      fireAndReport(context, ref.read(listRepositoryProvider).addProduct(target, draft, user), s.somethingWrong);
+      fireAndReport(
+        context,
+        ref.read(listRepositoryProvider).addProduct(target, SuggestionEngine.withLearnedCategory(draft, history), user),
+        s.somethingWrong,
+      );
     }
     showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: bn), target.name));
   }

@@ -12,11 +12,16 @@ import '../../authentication/domain/app_user.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../domain/models.dart';
 import '../domain/quick_parser.dart';
+import '../../ai_assistant/domain/suggestion_engine.dart';
+import '../../ai_assistant/presentation/assistant_providers.dart';
 import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
 import 'list_widgets.dart';
 import 'product_editor.dart';
+
+/// Show items under category headings (organised like a shop's aisles).
+final groupByCategoryProvider = StateProvider<bool>((ref) => false);
 
 final _categoryFilterProvider = StateProvider.autoDispose.family<String?, String>((ref, listId) => null);
 
@@ -56,6 +61,13 @@ class ListDetailScreen extends ConsumerWidget {
                       Icon(Icons.person_add_alt_1_outlined, semanticLabel: s.members),
                   ]),
                 ),
+              ),
+              IconButton(
+                tooltip: s.groupByCategory,
+                isSelected: ref.watch(groupByCategoryProvider),
+                icon: const Icon(Icons.category_outlined),
+                selectedIcon: const Icon(Icons.category),
+                onPressed: () => ref.read(groupByCategoryProvider.notifier).state = !ref.read(groupByCategoryProvider),
               ),
               IconButton(icon: const Icon(Icons.more_vert), tooltip: s.rename, onPressed: () => showListActions(context, ref, list)),
             ],
@@ -127,18 +139,42 @@ class _ProductList extends ConsumerWidget {
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
       data: (all) {
+        final suggestions = canEdit ? suggestionsFor(ref, all.where((p) => !p.isPurchased).map((p) => p.name)) : const <ItemSuggestion>[];
+        final suggestionRow = suggestions.isEmpty ? null : _Suggestions(list: list, user: user, items: suggestions);
         if (all.isEmpty) {
-          return EmptyState(icon: Icons.add_shopping_cart, title: s.emptyListTitle, body: canEdit ? s.emptyListBody : null);
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+            if (suggestionRow != null) suggestionRow,
+            const SizedBox(height: 24),
+            EmptyState(icon: Icons.add_shopping_cart, title: s.emptyListTitle, body: canEdit ? s.emptyListBody : null),
+          ]);
         }
+        final grouped = ref.watch(groupByCategoryProvider);
         final usedCategories = {for (final p in all) p.categoryId}.toList();
         final shown = filter == null ? all : all.where((p) => p.categoryId == filter).toList();
         final pending = shown.where((p) => !p.isPurchased).toList();
         final done = shown.where((p) => p.isPurchased).toList()
           ..sort((a, b) => (b.purchasedAt ?? DateTime(2100)).compareTo(a.purchasedAt ?? DateTime(2100)));
 
+        // Grouped view: one heading per category, in the catalog's order.
+        List<Widget> pendingRows() {
+          if (!grouped) return [for (final p in pending) _ProductRow(list: list, product: p, user: user, canEdit: canEdit)];
+          final rows = <Widget>[];
+          for (final c in Catalog.categories) {
+            final inCat = pending.where((p) => Catalog.category(p.categoryId).id == c.id).toList();
+            if (inCat.isEmpty) continue;
+            rows.add(Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              child: Text(c.label(bn), style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+            ));
+            rows.addAll(inCat.map((p) => _ProductRow(list: list, product: p, user: user, canEdit: canEdit)));
+          }
+          return rows;
+        }
+
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
+            if (suggestionRow != null) suggestionRow,
             if (usedCategories.length > 1)
               SizedBox(
                 height: 44,
@@ -163,12 +199,53 @@ class _ProductList extends ConsumerWidget {
                 ]),
               ),
             if (pending.isNotEmpty) _SectionTitle(s.remaining),
-            for (final p in pending) _ProductRow(list: list, product: p, user: user, canEdit: canEdit),
+            ...pendingRows(),
             if (done.isNotEmpty) _SectionTitle(s.bought),
             for (final p in done) _ProductRow(list: list, product: p, user: user, canEdit: canEdit),
           ],
         );
       },
+    );
+  }
+}
+
+/// "Often bought" chips; a clock marks items probably running out.
+class _Suggestions extends ConsumerWidget {
+  const _Suggestions({required this.list, required this.user, required this.items});
+
+  final ShoppingList list;
+  final AppUser user;
+  final List<ItemSuggestion> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.auto_awesome, size: 16, color: theme.colorScheme.primary),
+          const SizedBox(width: 6),
+          Text(s.oftenBought, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          for (final item in items)
+            ActionChip(
+              avatar: Icon(item.dueSoon ? Icons.schedule : Icons.add, size: 18),
+              label: Text(item.name),
+              tooltip: item.dueSoon ? s.probablyRunningOut(item.name) : s.addItemNamed(item.name),
+              onPressed: () {
+                fireAndReport(
+                  context,
+                  ref.read(listRepositoryProvider).addProduct(list, ProductDraft(name: item.name, categoryId: item.categoryId), user),
+                  s.somethingWrong,
+                );
+              },
+            ),
+        ]),
+      ]),
     );
   }
 }
@@ -311,9 +388,10 @@ class _AddBarState extends ConsumerState<_AddBar> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final s = ref.read(stringsProvider);
-    final draft = QuickParser.parse(text);
+    final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
+    final draft = SuggestionEngine.withLearnedCategory(QuickParser.parse(text), history);
     final existing = ref.read(productsProvider(widget.list.id)).valueOrNull ?? const <Product>[];
-    final duplicate = existing.any((p) => !p.isPurchased && p.name.trim().toLowerCase() == draft.name.trim().toLowerCase());
+    final duplicate = existing.any((p) => !p.isPurchased && SuggestionEngine.sameItem(p.name, draft.name));
     if (duplicate) {
       final ok = await confirm(context,
           title: draft.name, body: s.possibleDuplicate, confirmLabel: s.addAnyway, cancelLabel: s.cancel);
@@ -330,8 +408,9 @@ class _AddBarState extends ConsumerState<_AddBar> {
     final items = await showVoiceInput(context);
     if (items == null || items.isEmpty || !mounted) return;
     final repo = ref.read(listRepositoryProvider);
+    final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
     for (final draft in items) {
-      fireAndReport(context, repo.addProduct(widget.list, draft, widget.user), s.somethingWrong);
+      fireAndReport(context, repo.addProduct(widget.list, SuggestionEngine.withLearnedCategory(draft, history), widget.user), s.somethingWrong);
     }
     showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: bn), widget.list.name));
   }

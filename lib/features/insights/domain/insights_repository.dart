@@ -59,6 +59,9 @@ abstract interface class InsightsRepository {
   /// The user's purchases in [month], newest first.
   Stream<List<Expense>> watchExpenses(String uid, DateTime month);
 
+  /// The user's most recent purchases across all months (for suggestions).
+  Stream<List<Expense>> watchRecentPurchases(String uid, {int limit = 400});
+
   /// Totals for the [count] months ending with [last], oldest first
   /// (months without spending are 0).
   Stream<List<MonthTotal>> watchHistory(String uid, DateTime last, {int count = 6});

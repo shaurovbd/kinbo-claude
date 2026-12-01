@@ -92,6 +92,13 @@ class ProfileScreen extends ConsumerWidget {
               value: settings.bengaliDigits,
               onChanged: controller.setBengaliDigits,
             ),
+            const Divider(height: 1),
+            SwitchListTile(
+              title: Text(s.smartSuggestions),
+              subtitle: Text(s.smartSuggestionsHelp),
+              value: settings.smartSuggestions,
+              onChanged: controller.setSmartSuggestions,
+            ),
           ]),
         ),
         const SizedBox(height: 14),

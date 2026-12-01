@@ -146,6 +146,23 @@ class AppStrings {
   String get newBarcodeTitle => t('নতুন পণ্য', 'New product');
   String newBarcodeHint(String code) => t('বারকোড $code — একবার নাম দিলে সবার জন্য মনে থাকবে', 'Barcode $code — name it once and everyone gets it');
 
+  // Smart suggestions
+  String get oftenBought => t('প্রায়ই কেনেন', 'You often buy');
+  String probablyRunningOut(String n) => t('$n সম্ভবত শেষ হয়ে এসেছে', '$n is probably running low');
+  String addItemNamed(String n) => t('$n যোগ করুন', 'Add $n');
+  String get groupByCategory => t('ক্যাটাগরি অনুযায়ী সাজান', 'Group by category');
+  String get smartSuggestions => t('স্মার্ট সাজেশন', 'Smart suggestions');
+  String get smartSuggestionsHelp => t('ফোনেই চলে, কোনো ডেটা বাইরে যায় না', 'Runs on your phone; nothing is sent anywhere');
+  String get smartTips => t('স্মার্ট পরামর্শ', 'Smart tips');
+  String tipDailyAllowance(String perDay, String days) =>
+      t('বাজেটে থাকতে বাকি $days দিন দিনে গড়ে $perDay পর্যন্ত খরচ করুন।', 'To stay on budget, spend up to $perDay a day for the remaining $days days.');
+  String tipOverPace(String projected, String over) =>
+      t('এই গতিতে মাস শেষে খরচ হবে প্রায় $projected, বাজেটের চেয়ে $over বেশি।', 'At this pace you will spend about $projected, $over over budget.');
+  String tipTopCategory(String cat, String pct) =>
+      t('এ মাসের খরচের $pct% গেছে $cat-এ।', '$pct% of this month went on $cat.');
+  String tipCategoryRise(String cat, String amount) =>
+      t('$cat-এ গত মাসের চেয়ে $amount বেশি খরচ হচ্ছে।', 'You are spending $amount more on $cat than last month.');
+
   // Activity
   String get activityEmpty => t('এখনো কোনো অ্যাক্টিভিটি নেই', 'No activity yet');
   String get today => t('আজ', 'Today');
