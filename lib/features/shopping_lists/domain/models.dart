@@ -28,6 +28,8 @@ class ShoppingList {
     this.scheduledFor,
     this.updatedAt,
     this.hasPendingWrites = false,
+    this.inviteEpoch = 0,
+    this.hasLegacyJoinCode = false,
   });
 
   final String id;
@@ -46,6 +48,12 @@ class ShoppingList {
 
   /// True while a local change has not reached the server yet (offline).
   final bool hasPendingWrites;
+
+  /// Invite codes work only while their epoch matches this number.
+  final int inviteEpoch;
+
+  /// Lists joined before the invite fix still carry the last code used.
+  final bool hasLegacyJoinCode;
 
   bool get isShared => memberIds.length > 1;
   double get progress => itemCount == 0 ? 0 : (purchasedCount / itemCount).clamp(0, 1).toDouble();
@@ -74,6 +82,8 @@ class ShoppingList {
       scheduledFor: _date(d['scheduledFor']),
       updatedAt: _date(d['updatedAt']),
       hasPendingWrites: doc.metadata.hasPendingWrites,
+      inviteEpoch: _num(d['inviteEpoch']).toInt(),
+      hasLegacyJoinCode: d.containsKey('joinCode'),
     );
   }
 }

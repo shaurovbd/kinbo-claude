@@ -42,7 +42,7 @@ beforeEach(() => env.clearFirestore());
 /** The list as a member's app would see it right now. */
 async function view(listId, user = ALICE) {
   const d = (await getDoc(doc(db(user), 'shoppingLists', listId))).data();
-  return { id: listId, name: d.name, memberIds: d.memberIds, ownerId: d.ownerId };
+  return { id: listId, name: d.name, memberIds: d.memberIds, ownerId: d.ownerId, inviteEpoch: d.inviteEpoch ?? 0 };
 }
 
 /** An item as the app would see it (Timestamp → Date like the Dart model). */
@@ -229,44 +229,34 @@ describe('denied: issue 1 — leaving cannot raise anyone\'s role', () => {
   });
 });
 
+/** A join written by hand: joins proof + list update with extra fields. */
+async function rawJoin(user, listId, code, listFields) {
+  const d = raw(user);
+  const batch = writeBatch(d);
+  batch.set(doc(d, 'shoppingLists', listId, 'joins', user.uid), { code });
+  batch.update(doc(d, 'shoppingLists', listId), {
+    memberIds: arrayUnion(user.uid),
+    [`memberNames.${user.uid}`]: user.name,
+    ...listFields,
+  });
+  return batch.commit();
+}
+
 describe('denied: issue 2 — joining touches only your own membership', () => {
   test('joiner changes the owner\'s role', async () => {
     await sharedList();
-    await assertFails(
-      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
-        memberIds: arrayUnion('dave'),
-        'roles.dave': 'editor',
-        'memberNames.dave': 'Dave',
-        'roles.alice': 'viewer',
-        joinCode: 'EDITCODE',
-      }),
-    );
+    await assertFails(rawJoin(DAVE, 'L1', 'EDITCODE', { 'roles.dave': 'editor', 'roles.alice': 'viewer' }));
   });
 
   test('joiner removes another member\'s role', async () => {
     await sharedList();
-    await assertFails(
-      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
-        memberIds: arrayUnion('dave'),
-        'roles.dave': 'editor',
-        'memberNames.dave': 'Dave',
-        'roles.bob': deleteField(),
-        joinCode: 'EDITCODE',
-      }),
-    );
+    await assertFails(rawJoin(DAVE, 'L1', 'EDITCODE', { 'roles.dave': 'editor', 'roles.bob': deleteField() }));
   });
 
   test('joiner makes themselves owner, or takes a higher role than the code', async () => {
     await sharedList();
-    const tryRole = (role, code) =>
-      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
-        memberIds: arrayUnion('dave'),
-        [`roles.dave`]: role,
-        'memberNames.dave': 'Dave',
-        joinCode: code,
-      });
-    await assertFails(tryRole('owner', 'EDITCODE'));
-    await assertFails(tryRole('editor', 'VIEWCODE'));
+    await assertFails(rawJoin(DAVE, 'L1', 'EDITCODE', { 'roles.dave': 'owner' }));
+    await assertFails(rawJoin(DAVE, 'L1', 'VIEWCODE', { 'roles.dave': 'editor' }));
   });
 
   test('expired code, or a code for another list', async () => {
@@ -275,14 +265,90 @@ describe('denied: issue 2 — joining touches only your own membership', () => {
     const old = await view('L1');
     await assertSucceeds(app.createInvite(db(ALICE), ALICE, old, 'OLDCODE1', 'editor', new Date(Date.now() - 1000)));
     await assertFails(app.join(db(DAVE), DAVE, 'OLDCODE1'));
+    await assertFails(rawJoin(DAVE, 'L2', 'EDITCODE', { 'roles.dave': 'editor' })); // code belongs to L1
+  });
+});
+
+describe('issue 8 — invite codes', () => {
+  test('the old way (code written on the list, no joins proof) is refused', async () => {
+    await sharedList();
     await assertFails(
-      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L2'), {
+      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
         memberIds: arrayUnion('dave'),
         'roles.dave': 'editor',
         'memberNames.dave': 'Dave',
-        joinCode: 'EDITCODE', // belongs to L1
+        joinCode: 'EDITCODE',
       }),
     );
+  });
+
+  test('members cannot read the code someone used; the joiner can', async () => {
+    await sharedList();
+    await assertSucceeds(getDoc(doc(raw(BOB), 'shoppingLists', 'L1', 'joins', 'bob')));
+    await assertFails(getDoc(doc(raw(CAROL), 'shoppingLists', 'L1', 'joins', 'bob')));
+    await assertFails(getDoc(doc(raw(ALICE), 'shoppingLists', 'L1', 'joins', 'bob')));
+    await assertFails(getDocs(collection(raw(CAROL), 'shoppingLists', 'L1', 'joins')));
+  });
+
+  test('a joins proof cannot be written for someone else', async () => {
+    await sharedList();
+    await assertFails(setDoc(doc(raw(DAVE), 'shoppingLists', 'L1', 'joins', 'eve'), { code: 'EDITCODE' }));
+  });
+
+  test('a removed member cannot rejoin with an old code', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.removeMember(db(ALICE), list, 'bob'));
+    await assertFails(app.join(db(BOB), BOB, 'EDITCODE'));
+  });
+
+  test('revoking stops old codes; a new code works', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.revokeInvites(db(ALICE), list));
+    await assertFails(app.join(db(DAVE), DAVE, 'EDITCODE'));
+    const after = await view('L1');
+    await assertSucceeds(app.createInvite(db(ALICE), ALICE, after, 'NEWCODE1', 'editor'));
+    await assertSucceeds(app.join(db(DAVE), DAVE, 'NEWCODE1'));
+  });
+
+  test('a viewer who leaves can only come back as a viewer with their old code', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.leave(db(CAROL), CAROL, list));
+    await assertFails(rawJoin(CAROL, 'L1', 'VIEWCODE', { 'roles.carol': 'editor' }));
+    await assertSucceeds(app.join(db(CAROL), CAROL, 'VIEWCODE'));
+  });
+
+  test('only the owner revokes codes or creates them', async () => {
+    const list = await sharedList();
+    await assertFails(app.revokeInvites(db(BOB), list));
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { inviteEpoch: 0 }));
+    await assertFails(app.createInvite(db(BOB), BOB, list, 'BOBCODE1', 'editor'));
+  });
+
+  test('invites must have a sane role and expiry', async () => {
+    const list = await sharedList();
+    await assertFails(app.createInvite(db(ALICE), ALICE, list, 'BADROLE1', 'owner'));
+  });
+
+  test('legacy joinCode: owner removes it, an editor cannot', async () => {
+    const list = await sharedList();
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'shoppingLists', 'L1'), { joinCode: 'EDITCODE' }));
+    await assertFails(app.removeLegacyJoinCode(db(BOB), list));
+    await assertSucceeds(app.removeLegacyJoinCode(db(ALICE), list));
+  });
+
+  test('codes made before epochs existed still work until revoked', async () => {
+    const list = await sharedList();
+    // Older APKs write invites without an epoch.
+    await env.withSecurityRulesDisabled((ctx) =>
+      setDoc(doc(ctx.firestore(), 'invites', 'LEGACY01'), {
+        listId: 'L1', listName: 'Weekly', role: 'editor', createdBy: 'alice', expiresAt: new Date(Date.now() + 864e5),
+      }),
+    );
+    await assertSucceeds(app.join(db(DAVE), DAVE, 'LEGACY01'));
+    await assertSucceeds(app.revokeInvites(db(ALICE), await view('L1')));
+    await assertSucceeds(app.leave(db(DAVE), DAVE, await view('L1')));
+    await assertFails(app.join(db(DAVE), DAVE, 'LEGACY01'));
+    void list;
   });
 });
 

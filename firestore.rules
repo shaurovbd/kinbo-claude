@@ -16,7 +16,9 @@ service cloud.firestore {
       return existsAfter(listPath(id)) ? roleIn(getAfter(listPath(id)).data) : null;
     }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
-    function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'joinCode']; }
+    // Fields only the owner (or a join/leave) may change. joinCode is a legacy
+    // field from before Phase 6 fixes; inviteEpoch invalidates old codes.
+    function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'joinCode', 'inviteEpoch']; }
     // True when the write changes no one's role or name but the caller's own.
     function onlyMyMembership() {
       return request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([me()])
@@ -35,11 +37,26 @@ service cloud.firestore {
       }
     }
 
-    // ---- Invites (Phase 6): readable by code only, created by the list owner
+    // ---- Invites: readable by code only, created by the list owner.
+    // A code works only while its epoch equals the list's inviteEpoch; the
+    // owner raises inviteEpoch to revoke all codes (also on removing a member).
     match /invites/{code} {
       allow get: if signedIn();
-      allow create: if signedIn() && get(listPath(request.resource.data.listId)).data.ownerId == me();
+      allow create: if signedIn() && get(listPath(request.resource.data.listId)).data.ownerId == me()
+        && request.resource.data.createdBy == me()
+        && request.resource.data.role in ['editor', 'viewer']
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.get('epoch', 0) is int;
       allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    function validJoin(listId, role) {
+      let code = getAfter(/databases/$(db)/documents/shoppingLists/$(listId)/joins/$(me())).data.code;
+      let invite = get(/databases/$(db)/documents/invites/$(code)).data;
+      return invite.listId == listId
+        && invite.expiresAt > request.time
+        && invite.role == role
+        && invite.get('epoch', 0) == resource.data.get('inviteEpoch', 0);
     }
 
     // ---- Shopping lists
@@ -59,15 +76,15 @@ service cloud.firestore {
         && roleIn(resource.data) in ['owner', 'editor']
         && !changed().hasAny(membership());
 
-      // Join with a valid invite code (Phase 6).
+      // Join with a valid invite code. The code itself is not stored on the
+      // list (members could read it); the joiner proves it in their own
+      // joins/{uid} document written in the same batch.
       allow update: if signedIn() && !(me() in resource.data.memberIds)
-        && changed().hasOnly(['memberIds', 'roles', 'memberNames', 'joinCode'])
+        && changed().hasOnly(['memberIds', 'roles', 'memberNames'])
         && request.resource.data.memberIds == resource.data.memberIds.concat([me()])
         && onlyMyMembership()
         && request.resource.data.roles[me()] in ['editor', 'viewer']
-        && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.listId == listId
-        && get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.expiresAt > request.time
-        && request.resource.data.roles[me()] == get(/databases/$(db)/documents/invites/$(request.resource.data.joinCode)).data.role;
+        && validJoin(listId, request.resource.data.roles[me()]);
 
       // Leave a list (not the owner).
       allow update: if signedIn()
@@ -125,6 +142,15 @@ service cloud.firestore {
                 : !changed().hasAny(['isPurchased', 'purchasedBy', 'purchasedByName', 'purchasedAt',
                                      'actualPrice', 'estimatedPrice', 'categoryId']));
         }
+      }
+
+      // Proof of the code used to join; only its writer can read it.
+      match /joins/{uid} {
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['code', 'joinedAt'])
+          && request.resource.data.code is string
+          && request.resource.data.code.size() <= 16;
       }
 
       match /activities/{aid} {

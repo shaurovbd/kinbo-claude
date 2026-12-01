@@ -277,11 +277,12 @@ export function removeProduct(db, user, list, product) {
 
 // ------------------------------------------------------------------ collaboration
 
-export const createInvite = (db, user, list, code, role, expiresAt = new Date(Date.now() + 7 * 864e5)) =>
+export const createInvite = (db, user, list, code, role, expiresAt = new Date(Date.now() + 7 * 864e5), epoch = list.inviteEpoch ?? 0) =>
   setDoc(doc(db, 'invites', code), {
     listId: list.id,
     listName: list.name,
     role,
+    epoch,
     createdBy: user.uid,
     createdAt: serverTimestamp(),
     expiresAt: Timestamp.fromDate(expiresAt),
@@ -290,12 +291,14 @@ export const createInvite = (db, user, list, code, role, expiresAt = new Date(Da
 export async function join(db, user, code) {
   const invite = await getDoc(doc(db, 'invites', code));
   const { listId, role } = invite.data();
-  await updateDoc(listRef(db, listId), {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'shoppingLists', listId, 'joins', user.uid), { code, joinedAt: serverTimestamp() });
+  batch.update(listRef(db, listId), {
     memberIds: arrayUnion(user.uid),
     [`roles.${user.uid}`]: role,
     [`memberNames.${user.uid}`]: user.name,
-    joinCode: code,
   });
+  await batch.commit();
   return listId;
 }
 
@@ -306,7 +309,12 @@ export const removeMember = (db, list, memberId) =>
     memberIds: arrayRemove(memberId),
     [`roles.${memberId}`]: deleteField(),
     [`memberNames.${memberId}`]: deleteField(),
+    inviteEpoch: increment(1),
   });
+
+export const revokeInvites = (db, list) => updateDoc(listRef(db, list.id), { inviteEpoch: increment(1) });
+
+export const removeLegacyJoinCode = (db, list) => updateDoc(listRef(db, list.id), { joinCode: deleteField() });
 
 export const leave = (db, user, list) =>
   updateDoc(listRef(db, list.id), {

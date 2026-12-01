@@ -33,6 +33,7 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
       'listId': list.id,
       'listName': list.name,
       'role': role.name,
+      'epoch': list.inviteEpoch,
       'createdBy': user.uid,
       'createdAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(expiresAt),
@@ -63,13 +64,19 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
     final role = data['role'] == 'viewer' ? 'viewer' : 'editor';
 
     try {
-      // Exactly the fields the "join" security rule allows.
-      await _list(listId).update({
+      // The code goes into the joiner's own joins/{uid} document (readable only
+      // by them); the rules check it together with the membership change.
+      final batch = _db.batch();
+      batch.set(_list(listId).collection('joins').doc(user.uid), {
+        'code': code,
+        'joinedAt': FieldValue.serverTimestamp(),
+      });
+      batch.update(_list(listId), {
         'memberIds': FieldValue.arrayUnion([user.uid]),
         'roles.${user.uid}': role,
         'memberNames.${user.uid}': user.displayName,
-        'joinCode': code,
       });
+      await batch.commit();
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
         // Either already a member (then we can read the list) or the list is gone.
@@ -111,7 +118,14 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
         'memberIds': FieldValue.arrayRemove([memberId]),
         'roles.$memberId': FieldValue.delete(),
         'memberNames.$memberId': FieldValue.delete(),
+        'inviteEpoch': FieldValue.increment(1),
       });
+
+  @override
+  Future<void> revokeInvites(ShoppingList list) => _list(list.id).update({'inviteEpoch': FieldValue.increment(1)});
+
+  @override
+  Future<void> removeLegacyJoinCode(ShoppingList list) => _list(list.id).update({'joinCode': FieldValue.delete()});
 
   @override
   Future<void> leave(ShoppingList list, AppUser user) => _list(list.id).update({
