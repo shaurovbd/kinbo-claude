@@ -1,0 +1,398 @@
+// Firestore security rules tests for Kinbo, run against the emulator:
+//   cd test/rules && npm ci && npm test
+// Every write goes through client.js, which mirrors the app's real batches.
+import { after, before, beforeEach, describe, test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteField,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import * as app from './client.js';
+
+const ALICE = { uid: 'alice', name: 'Alice' }; // list owner
+const BOB = { uid: 'bob', name: 'Bob' }; // editor
+const CAROL = { uid: 'carol', name: 'Carol' }; // viewer
+const DAVE = { uid: 'dave', name: 'Dave' }; // outsider
+
+let env;
+const db = (user) => env.authenticatedContext(user.uid).firestore();
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-kinbo',
+    firestore: { rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') },
+  });
+});
+after(() => env.cleanup());
+beforeEach(() => env.clearFirestore());
+
+// ---------------------------------------------------------------- helpers
+
+/** The list as a member's app would see it right now. */
+async function view(listId, user = ALICE) {
+  const d = (await getDoc(doc(db(user), 'shoppingLists', listId))).data();
+  return { id: listId, name: d.name, memberIds: d.memberIds, ownerId: d.ownerId };
+}
+
+/** An item as the app would see it (Timestamp → Date like the Dart model). */
+async function item(listId, productId, user = ALICE) {
+  const d = (await getDoc(doc(db(user), 'shoppingLists', listId, 'products', productId))).data();
+  return { id: productId, ...d, purchasedAt: d.purchasedAt ? d.purchasedAt.toDate() : undefined };
+}
+
+/** Alice's list with Bob as editor and Carol as viewer, joined by invite. */
+async function sharedList(id = 'L1') {
+  await assertSucceeds(app.createList(db(ALICE), ALICE, id, 'Weekly'));
+  let list = await view(id);
+  await assertSucceeds(app.createInvite(db(ALICE), ALICE, list, 'EDITCODE', 'editor'));
+  await assertSucceeds(app.createInvite(db(ALICE), ALICE, list, 'VIEWCODE', 'viewer'));
+  await assertSucceeds(app.join(db(BOB), BOB, 'EDITCODE'));
+  await assertSucceeds(app.join(db(CAROL), CAROL, 'VIEWCODE'));
+  return view(id);
+}
+
+async function listWithItem(price = 100) {
+  const list = await sharedList();
+  await assertSucceeds(app.addProduct(db(ALICE), ALICE, list, 'P1', { name: 'চাল', estimatedPrice: price, categoryId: 'grocery', unit: 'kg', quantity: 2 }));
+  return list;
+}
+
+/** Writes directly, as an attacker's own client could. */
+const raw = (user) => db(user);
+
+// ---------------------------------------------------------------- allowed
+
+describe('allowed: lists', () => {
+  test('create, rename, archive, restore', async () => {
+    await assertSucceeds(app.createList(db(ALICE), ALICE, 'L1', 'Weekly'));
+    const list = await view('L1');
+    await assertSucceeds(app.renameList(db(ALICE), ALICE, list, 'সাপ্তাহিক বাজার'));
+    await assertSucceeds(app.setArchived(db(ALICE), ALICE, list, true));
+    await assertSucceeds(app.setArchived(db(ALICE), ALICE, list, false));
+  });
+
+  test('editor renames and archives', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.renameList(db(BOB), BOB, list, 'New name'));
+    await assertSucceeds(app.setArchived(db(BOB), BOB, list, true));
+  });
+
+  test('duplicate a list with items (any member)', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.duplicateList(db(ALICE), ALICE, list, 'L2', 'Weekly (copy)'));
+    await assertSucceeds(app.duplicateList(db(CAROL), CAROL, list, 'L3', 'Weekly (copy)'));
+  });
+
+  test('owner deletes a shared list with items, bought items and activity', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    await assertSucceeds(app.deleteList(db(ALICE), await view('L1')));
+  });
+});
+
+describe('allowed: items', () => {
+  test('owner and editor add items', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.addProduct(db(BOB), BOB, list, 'P2', { name: 'ডিম', estimatedPrice: 50 }));
+  });
+
+  test('editor edits an item that is not bought', async () => {
+    const list = await listWithItem();
+    const p = await item('L1', 'P1');
+    await assertSucceeds(app.updateProduct(db(BOB), BOB, list, p, { name: 'মিনিকেট চাল', quantity: 5, unit: 'kg', categoryId: 'grocery', estimatedPrice: 420 }));
+  });
+
+  test('buy, then the buyer undoes it', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    await assertSucceeds(app.undoBuy(db(BOB), BOB, list, await item('L1', 'P1')));
+    // and it can be bought again afterwards
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+  });
+
+  test('buyer changes the price and category of a bought item', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    const p = await item('L1', 'P1');
+    await assertSucceeds(app.updateProduct(db(BOB), BOB, list, p, { name: p.name, quantity: 2, unit: 'kg', categoryId: 'other', estimatedPrice: 100 }, 130));
+  });
+
+  test("non-buyer edits only name, quantity, unit and note of someone else's bought item", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    const p = await item('L1', 'P1');
+    // The app sends the buyer's price and category back unchanged.
+    await assertSucceeds(
+      app.updateProduct(db(ALICE), ALICE, list, p, { name: 'নাজিরশাইল চাল', quantity: 3, unit: 'kg', note: 'বড় বস্তা', categoryId: 'fruits', estimatedPrice: 999 }, 999),
+    );
+  });
+
+  test('editor removes an item that is not bought; buyer removes a bought item', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.addProduct(db(BOB), BOB, list, 'P2', { name: 'ডিম', estimatedPrice: 50 }));
+    await assertSucceeds(app.removeProduct(db(BOB), BOB, list, await item('L1', 'P2')));
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    await assertSucceeds(app.removeProduct(db(BOB), BOB, list, await item('L1', 'P1')));
+  });
+
+  test("owner removes an item bought by someone else (e.g. who has left)", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(BOB), BOB, list, await item('L1', 'P1')));
+    await assertSucceeds(app.removeProduct(db(ALICE), ALICE, list, await item('L1', 'P1')));
+  });
+});
+
+describe('allowed: members', () => {
+  test('join with a code, as editor and viewer', async () => {
+    const list = await sharedList();
+    expectMembers(list, ['alice', 'bob', 'carol']);
+  });
+
+  test('editor and viewer leave', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.leave(db(BOB), BOB, list));
+    await assertSucceeds(app.leave(db(CAROL), CAROL, await view('L1')));
+  });
+
+  test('owner changes roles and removes a member', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.setRole(db(ALICE), list, 'carol', 'editor'));
+    await assertSucceeds(app.setRole(db(ALICE), list, 'bob', 'viewer'));
+    await assertSucceeds(app.removeMember(db(ALICE), list, 'bob'));
+  });
+
+  test('owner hands the list over when deleting the account', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.handOver(db(ALICE), ALICE, list, 'bob'));
+    const after = await view('L1', BOB);
+    if (after.ownerId !== 'bob' || after.memberIds.includes('alice')) throw new Error('hand-over did not apply');
+  });
+});
+
+function expectMembers(list, ids) {
+  if (JSON.stringify([...list.memberIds].sort()) !== JSON.stringify([...ids].sort())) {
+    throw new Error(`members ${list.memberIds} != ${ids}`);
+  }
+}
+
+// ---------------------------------------------------------------- denied
+
+describe('denied: issue 1 — leaving cannot raise anyone\'s role', () => {
+  test('viewer leaves and sets own role to owner', async () => {
+    const list = await sharedList();
+    await assertFails(
+      updateDoc(doc(raw(CAROL), 'shoppingLists', list.id), {
+        memberIds: arrayRemove('carol'),
+        'roles.carol': 'owner',
+        'memberNames.carol': deleteField(),
+      }),
+    );
+  });
+
+  test('viewer leaves and changes another member\'s role', async () => {
+    const list = await sharedList();
+    await assertFails(
+      updateDoc(doc(raw(CAROL), 'shoppingLists', list.id), {
+        memberIds: arrayRemove('carol'),
+        'roles.carol': deleteField(),
+        'memberNames.carol': deleteField(),
+        'roles.bob': 'viewer',
+      }),
+    );
+  });
+
+  test('a role left behind without membership grants nothing', async () => {
+    await sharedList();
+    // Simulate a list damaged by the old rules: Dave has a role but is not a member.
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'shoppingLists', 'L1'), { 'roles.dave': 'owner' }));
+    await assertFails(getDocs(collection(raw(DAVE), 'shoppingLists', 'L1', 'products')));
+    await assertFails(updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), { name: 'pwned' }));
+    await assertFails(
+      setDoc(doc(raw(DAVE), 'shoppingLists', 'L1', 'products', 'X'), { name: 'x', isPurchased: false }),
+    );
+  });
+
+  test('outsider cannot read a list', async () => {
+    await sharedList();
+    await assertFails(getDoc(doc(raw(DAVE), 'shoppingLists', 'L1')));
+  });
+});
+
+describe('denied: issue 2 — joining touches only your own membership', () => {
+  test('joiner changes the owner\'s role', async () => {
+    await sharedList();
+    await assertFails(
+      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
+        memberIds: arrayUnion('dave'),
+        'roles.dave': 'editor',
+        'memberNames.dave': 'Dave',
+        'roles.alice': 'viewer',
+        joinCode: 'EDITCODE',
+      }),
+    );
+  });
+
+  test('joiner removes another member\'s role', async () => {
+    await sharedList();
+    await assertFails(
+      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
+        memberIds: arrayUnion('dave'),
+        'roles.dave': 'editor',
+        'memberNames.dave': 'Dave',
+        'roles.bob': deleteField(),
+        joinCode: 'EDITCODE',
+      }),
+    );
+  });
+
+  test('joiner makes themselves owner, or takes a higher role than the code', async () => {
+    await sharedList();
+    const tryRole = (role, code) =>
+      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L1'), {
+        memberIds: arrayUnion('dave'),
+        [`roles.dave`]: role,
+        'memberNames.dave': 'Dave',
+        joinCode: code,
+      });
+    await assertFails(tryRole('owner', 'EDITCODE'));
+    await assertFails(tryRole('editor', 'VIEWCODE'));
+  });
+
+  test('expired code, or a code for another list', async () => {
+    await sharedList();
+    await assertSucceeds(app.createList(db(ALICE), ALICE, 'L2', 'Other'));
+    const old = await view('L1');
+    await assertSucceeds(app.createInvite(db(ALICE), ALICE, old, 'OLDCODE1', 'editor', new Date(Date.now() - 1000)));
+    await assertFails(app.join(db(DAVE), DAVE, 'OLDCODE1'));
+    await assertFails(
+      updateDoc(doc(raw(DAVE), 'shoppingLists', 'L2'), {
+        memberIds: arrayUnion('dave'),
+        'roles.dave': 'editor',
+        'memberNames.dave': 'Dave',
+        joinCode: 'EDITCODE', // belongs to L1
+      }),
+    );
+  });
+});
+
+describe('denied: issue 3 — expenses belong to the buyer', () => {
+  test("co-member overwrites the buyer's expense", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    await assertFails(
+      setDoc(doc(raw(BOB), 'expenses', 'L1_P1'), { listId: 'L1', productId: 'P1', payerId: 'bob', amount: 0, categoryId: 'grocery', month: '2026-12' }),
+    );
+    await assertFails(updateDoc(doc(raw(BOB), 'expenses', 'L1_P1'), { amount: 1 }));
+  });
+
+  test("co-member pre-creates another buyer's expense id", async () => {
+    await listWithItem();
+    // Bob reserves the id before anyone buys P1...
+    await assertFails(
+      setDoc(doc(raw(BOB), 'expenses', 'L1_P1'), { listId: 'L1', productId: 'P1', payerId: 'bob', amount: 0, categoryId: 'grocery', month: '2026-12' }),
+    );
+    // ...or under a made-up id, or in Alice's name.
+    await assertFails(setDoc(doc(raw(BOB), 'expenses', 'anything'), { listId: 'L1', productId: 'P1', payerId: 'bob', amount: 5 }));
+    await assertFails(setDoc(doc(raw(BOB), 'expenses', 'L1_P1'), { listId: 'L1', productId: 'P1', payerId: 'alice', amount: 5 }));
+  });
+
+  test("co-member reads or deletes the buyer's expense", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    await assertFails(getDoc(doc(raw(BOB), 'expenses', 'L1_P1')));
+    const batch = writeBatch(raw(BOB));
+    batch.delete(doc(raw(BOB), 'expenses', 'L1_P1'));
+    await assertFails(batch.commit());
+  });
+});
+
+describe('denied: issue 4 — only the buyer undoes or reprices', () => {
+  test("non-buyer undoes someone else's purchase (app's undo batch)", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    await assertFails(app.undoBuy(db(BOB), BOB, list, await item('L1', 'P1')));
+  });
+
+  test("non-buyer flips isPurchased, price, or category directly", async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    const ref = doc(raw(BOB), 'shoppingLists', list.id, 'products', 'P1');
+    await assertFails(updateDoc(ref, { isPurchased: false, purchasedBy: deleteField() }));
+    await assertFails(updateDoc(ref, { actualPrice: 1 }));
+    await assertFails(updateDoc(ref, { estimatedPrice: 1 }));
+    await assertFails(updateDoc(ref, { categoryId: 'fruits' }));
+    await assertFails(updateDoc(ref, { purchasedBy: 'bob' }));
+  });
+
+  test('buyer cannot rewrite who bought it or when', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    const ref = doc(raw(ALICE), 'shoppingLists', list.id, 'products', 'P1');
+    await assertFails(updateDoc(ref, { purchasedBy: 'bob' }));
+  });
+
+  test('an item cannot be created as already bought', async () => {
+    await listWithItem();
+    await assertFails(
+      setDoc(doc(raw(BOB), 'shoppingLists', 'L1', 'products', 'P9'), { name: 'x', isPurchased: true, purchasedBy: 'bob' }),
+    );
+  });
+
+  test('editor cannot delete an item someone else bought', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, await item('L1', 'P1')));
+    await assertFails(app.removeProduct(db(BOB), BOB, list, await item('L1', 'P1')));
+  });
+});
+
+describe('denied: buying what is already bought (stops double counting)', () => {
+  test('second buyer is rejected', async () => {
+    const list = await listWithItem();
+    const before = await item('L1', 'P1');
+    await assertSucceeds(app.buy(db(ALICE), ALICE, list, before));
+    // Bob's phone still shows the item as not bought (e.g. offline).
+    await assertFails(app.buy(db(BOB), BOB, list, before));
+  });
+});
+
+describe('denied: viewers and outsiders', () => {
+  test('viewer cannot add, edit, buy or rename', async () => {
+    const list = await listWithItem();
+    await assertFails(app.addProduct(db(CAROL), CAROL, list, 'P2', { name: 'ডিম' }));
+    await assertFails(app.buy(db(CAROL), CAROL, list, await item('L1', 'P1')));
+    await assertFails(app.renameList(db(CAROL), CAROL, list, 'x'));
+  });
+
+  test('editor cannot change roles, remove members or delete the list', async () => {
+    const list = await sharedList();
+    await assertFails(app.setRole(db(BOB), list, 'carol', 'editor'));
+    await assertFails(app.removeMember(db(BOB), list, 'carol'));
+    await assertFails(app.deleteList(db(BOB), list));
+  });
+
+  test('a non-owner cannot hand the list over to themselves', async () => {
+    const list = await sharedList();
+    await assertFails(app.handOver(db(BOB), BOB, list, 'bob'));
+  });
+});
+
+describe('activity feed', () => {
+  test('members read the feed with the app\'s query; outsiders do not', async () => {
+    const list = await listWithItem();
+    await assertSucceeds(getDocs(query(collection(db(BOB), 'shoppingLists', list.id, 'activities'), where('memberIds', 'array-contains', 'bob'))));
+    // Without the memberIds filter the query cannot be proven safe.
+    await assertFails(getDocs(collection(db(DAVE), 'shoppingLists', list.id, 'activities')));
+    await assertFails(getDocs(collection(db(BOB), 'shoppingLists', list.id, 'activities')));
+  });
+});

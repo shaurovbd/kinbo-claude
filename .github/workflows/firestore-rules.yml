@@ -1,0 +1,42 @@
+name: Firestore rules tests
+
+on:
+  push:
+    paths:
+      - firestore.rules
+      - firebase.json
+      - test/rules/**
+      - .github/workflows/firestore-rules.yml
+  pull_request:
+    paths:
+      - firestore.rules
+      - test/rules/**
+  workflow_dispatch:
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: test/rules
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: test/rules/package-lock.json
+
+      # The Firestore emulator (firebase-tools 14) needs Java 21.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install
+        run: npm ci
+
+      - name: Run rules tests on the emulator
+        run: npm test
