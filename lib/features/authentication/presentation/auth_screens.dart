@@ -7,6 +7,7 @@ import '../../../core/l10n/locale_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../domain/app_user.dart';
 import 'auth_providers.dart';
+import 'google_button.dart';
 
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -106,6 +107,7 @@ mixin _Submitting<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         );
 }
 
+/// Sign-in: Google only.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -114,6 +116,39 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
+  @override
+  Widget build(BuildContext context) {
+    final s = ref.s;
+    return _AuthScaffold(children: [
+      const _LanguageToggle(),
+      const SizedBox(height: 48),
+      const _Brand(),
+      const SizedBox(height: 48),
+      GoogleButton(
+        label: s.continueWithGoogle,
+        busy: busy,
+        onPressed: () => run(ref.read(authRepositoryProvider).signInWithGoogle),
+      ),
+      errorText(context),
+      const SizedBox(height: 24),
+      TextButton(
+        onPressed: busy ? null : () => context.push('/email-login'),
+        child: Text(s.oldEmailLogin, textAlign: TextAlign.center),
+      ),
+    ]);
+  }
+}
+
+/// For accounts made with email and password before sign-in became
+/// Google-only. No new ones can be created.
+class EmailLoginScreen extends ConsumerStatefulWidget {
+  const EmailLoginScreen({super.key});
+
+  @override
+  ConsumerState<EmailLoginScreen> createState() => _EmailLoginScreenState();
+}
+
+class _EmailLoginScreenState extends ConsumerState<EmailLoginScreen> with _Submitting {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -129,9 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
   Widget build(BuildContext context) {
     final s = ref.s;
     final repo = ref.read(authRepositoryProvider);
-    return _AuthScaffold(children: [
-      const _LanguageToggle(),
-      const SizedBox(height: 32),
+    return _AuthScaffold(showBack: true, children: [
       const _Brand(),
       const SizedBox(height: 36),
       Form(
@@ -168,98 +201,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
         child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.login),
       ),
       errorText(context),
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        child: Row(children: [
-          const Expanded(child: Divider()),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(s.or)),
-          const Expanded(child: Divider()),
-        ]),
-      ),
-      OutlinedButton(
-        onPressed: busy ? null : () => run(repo.signInWithGoogle),
-        child: Text(s.continueWithGoogle),
-      ),
-      const SizedBox(height: 24),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(s.noAccount),
-        TextButton(onPressed: () => context.push('/register'), child: Text(s.register)),
-      ]),
-    ]);
-  }
-}
-
-class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
-
-  @override
-  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
-}
-
-class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Submitting {
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ref.s;
-    return _AuthScaffold(showBack: true, children: [
-      const _Brand(),
-      const SizedBox(height: 32),
-      Form(
-        key: _form,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextFormField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            autofillHints: const [AutofillHints.name],
-            decoration: InputDecoration(labelText: s.name),
-            validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : s.nameRequired,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(labelText: s.email),
-            validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : s.invalidEmail,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _password,
-            obscureText: true,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(labelText: s.password),
-            validator: (v) => (v ?? '').length >= 6 ? null : s.shortPassword,
-          ),
-        ]),
-      ),
-      const SizedBox(height: 20),
-      FilledButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (!_form.currentState!.validate()) return;
-                run(() => ref.read(authRepositoryProvider).registerWithEmail(_name.text, _email.text, _password.text));
-              },
-        child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.createAccount),
-      ),
-      errorText(context),
-      const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(s.haveAccount),
-        TextButton(onPressed: () => context.pop(), child: Text(s.login)),
-      ]),
     ]);
   }
 }

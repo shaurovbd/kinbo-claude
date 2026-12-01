@@ -47,6 +47,8 @@ class AppStrings {
   String get resetSent => t('ইমেইলে রিসেট লিংক পাঠানো হয়েছে।', 'Reset link sent to your email.');
   String get or => t('অথবা', 'or');
   String get continueWithGoogle => t('Google দিয়ে চালিয়ে যান', 'Continue with Google');
+  String get oldEmailLogin => t('আগের ইমেইল অ্যাকাউন্ট দিয়ে লগইন', 'Log in to an existing email account');
+  String googleFailed(String code) => t('Google দিয়ে লগইন হয়নি ($code)।', 'Google sign-in failed ($code).');
   String get noAccount => t('অ্যাকাউন্ট নেই?', "Don't have an account?");
   String get haveAccount => t('অ্যাকাউন্ট আছে?', 'Already have an account?');
   String get invalidEmail => t('সঠিক ইমেইল দিন', 'Enter a valid email');
@@ -64,6 +66,7 @@ class AppStrings {
         'requires-recent-login' =>
           t('নিরাপত্তার জন্য আবার লগইন করে চেষ্টা করুন।', 'For security, log in again and retry.'),
         'web-context-canceled' || 'canceled' => t('লগইন বাতিল হয়েছে।', 'Sign-in was cancelled.'),
+        _ when code.startsWith('google-') => googleFailed(code.substring('google-'.length)),
         _ => somethingWrong,
       };
 
