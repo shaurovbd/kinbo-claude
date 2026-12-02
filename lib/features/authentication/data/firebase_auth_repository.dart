@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../firebase/firebase_providers.dart';
+import '../../shopping_lists/data/firestore_list_repository.dart';
 import '../domain/app_user.dart';
 import '../../../core/utils/safe_parse.dart';
 
@@ -189,14 +190,14 @@ class FirebaseAuthRepository implements AuthRepository {
 
   Future<void> _deleteQuery(Query<Map<String, dynamic>> query) async {
     while (true) {
-      final snap = await query.limit(200).get();
+      final snap = await query.limit(FirestoreListRepository.deletesPerBatch).get();
       if (snap.docs.isEmpty) return;
       final batch = _db.batch();
       for (final d in snap.docs) {
         batch.delete(d.reference);
       }
       await batch.commit();
-      if (snap.docs.length < 200) return;
+      if (snap.docs.length < FirestoreListRepository.deletesPerBatch) return;
     }
   }
 }

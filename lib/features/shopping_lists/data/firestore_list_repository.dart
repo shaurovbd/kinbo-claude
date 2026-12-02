@@ -28,9 +28,9 @@ class FirestoreListRepository implements ListRepository {
       .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
 
   @override
-  Stream<List<Product>> watchProducts(String listId) => _products(listId)
+  Stream<List<Product>> watchProducts(String listId, {bool cacheOnly = false}) => _products(listId)
       .orderBy('sortOrder')
-      .snapshots(includeMetadataChanges: true)
+      .snapshots(includeMetadataChanges: true, source: cacheOnly ? ListenSource.cache : ListenSource.defaultSource)
       .map((s) => s.docs.map(Product.fromDoc).toList());
 
   @override
@@ -74,6 +74,28 @@ class FirestoreListRepository implements ListRepository {
       // Firestore TTL policy on this field removes the entry after 90 days.
       'expireAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 90))),
     }).catchError((Object _) {});
+  }
+
+  /// Firestore rules may read at most 20 documents for a whole batch. Creating
+  /// or editing an item reads its list up to twice, deleting one reads it
+  /// once, so big writes go out in several batches of these sizes.
+  static const _itemsPerBatch = 8;
+  static const deletesPerBatch = 15;
+
+  /// [first] (which may hold the list itself) and then the items, at most
+  /// [_itemsPerBatch] items per batch. Batches are sent in order.
+  List<WriteBatch> _itemBatches(WriteBatch first, DocumentReference<Map<String, dynamic>> list, List<Map<String, dynamic>> items) {
+    final batches = [first];
+    var inBatch = 0;
+    for (final item in items) {
+      if (inBatch == _itemsPerBatch) {
+        batches.add(_db.batch());
+        inBatch = 0;
+      }
+      batches.last.set(list.collection(Paths.products).doc(), item);
+      inBatch++;
+    }
+    return batches;
   }
 
   static String _clip(String v, int max) => v.length <= max ? v : v.substring(0, max);
@@ -156,25 +178,27 @@ class FirestoreListRepository implements ListRepository {
     });
     // Keeps the template's order: sortOrder grows by one per item.
     final first = DateTime.now().millisecondsSinceEpoch;
-    for (final (i, d) in shown.indexed) {
-      batch.set(ref.collection(Paths.products).doc(), {
-        'name': d.name.trim(),
-        'nameLower': d.name.trim().toLowerCase(),
-        'quantity': d.quantity,
-        'unit': d.unit,
-        'categoryId': d.categoryId,
-        'estimatedPrice': d.estimatedPrice,
-        'note': d.note,
-        'isPurchased': false,
-        'addedBy': user.uid,
-        'addedByName': user.displayName,
-        'addedAt': FieldValue.serverTimestamp(),
-        'sortOrder': first + i,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
-    batch.commit().catchError((Object e) async {
+    final batches = _itemBatches(batch, ref, [
+      for (final (i, d) in shown.indexed)
+        {
+          'name': d.name.trim(),
+          'nameLower': d.name.trim().toLowerCase(),
+          'quantity': d.quantity,
+          'unit': d.unit,
+          'categoryId': d.categoryId,
+          'estimatedPrice': d.estimatedPrice,
+          'note': d.note,
+          'isPurchased': false,
+          'addedBy': user.uid,
+          'addedByName': user.displayName,
+          'addedAt': FieldValue.serverTimestamp(),
+          'sortOrder': first + i,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+    ]);
+    Future.wait([for (final b in batches) b.commit()]).catchError((Object e) async {
       await onError?.call(e);
+      return const <void>[];
     });
     _logActivity(
       ShoppingList(
@@ -214,14 +238,14 @@ class FirestoreListRepository implements ListRepository {
     ];
     for (final query in queries) {
       while (true) {
-        final snap = await query.limit(200).get();
+        final snap = await query.limit(deletesPerBatch).get();
         if (snap.docs.isEmpty) break;
         final batch = _db.batch();
         for (final d in snap.docs) {
           batch.delete(d.reference);
         }
         await batch.commit();
-        if (snap.docs.length < 200) break;
+        if (snap.docs.length < deletesPerBatch) break;
       }
     }
     await _list(list.id).delete();
@@ -248,25 +272,25 @@ class FirestoreListRepository implements ListRepository {
       'createdAt': FieldValue.serverTimestamp(),
       ..._touch(user),
     });
-    // A batch holds at most 500 writes; lists are far smaller in practice.
-    for (final p in items.take(480)) {
-      batch.set(ref.collection(Paths.products).doc(), {
-        'name': p.name,
-        'nameLower': p.name.toLowerCase(),
-        'quantity': p.quantity,
-        'unit': p.unit,
-        'categoryId': p.categoryId,
-        'estimatedPrice': p.estimatedPrice,
-        'note': p.note,
-        'isPurchased': false,
-        'addedBy': user.uid,
-        'addedByName': user.displayName,
-        'addedAt': FieldValue.serverTimestamp(),
-        'sortOrder': p.sortOrder,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    }
-    await batch.commit();
+    final batches = _itemBatches(batch, ref, [
+      for (final p in items)
+        {
+          'name': p.name,
+          'nameLower': p.name.toLowerCase(),
+          'quantity': p.quantity,
+          'unit': p.unit,
+          'categoryId': p.categoryId,
+          'estimatedPrice': p.estimatedPrice,
+          'note': p.note,
+          'isPurchased': false,
+          'addedBy': user.uid,
+          'addedByName': user.displayName,
+          'addedAt': FieldValue.serverTimestamp(),
+          'sortOrder': p.sortOrder,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+    ]);
+    await Future.wait([for (final b in batches) b.commit()]);
     return ref.id;
   }
 

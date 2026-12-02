@@ -96,6 +96,23 @@ describe('allowed: lists', () => {
     assert.equal(products.size, 3);
   });
 
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ name: `পণ্য ${i + 1}`, quantity: 1, unit: 'kg', categoryId: 'grocery' }));
+
+  test('a big ready-made list (17 items) is created in batches', async () => {
+    await assertSucceeds(app.createListWithItems(db(ALICE), ALICE, 'T3', 'মাসের বাজার', many(17)));
+    const products = await getDocs(collection(db(ALICE), 'shoppingLists', 'T3', 'products'));
+    assert.equal(products.size, 17);
+  });
+
+  test('a list with 30 items is duplicated and deleted', async () => {
+    await assertSucceeds(app.createListWithItems(db(ALICE), ALICE, 'T4', 'বড় লিস্ট', many(30)));
+    const list = await view('T4');
+    await assertSucceeds(app.duplicateList(db(ALICE), ALICE, list, 'T5', 'বড় লিস্ট (কপি)'));
+    assert.equal((await getDocs(collection(db(ALICE), 'shoppingLists', 'T5', 'products'))).size, 30);
+    await assertSucceeds(app.deleteList(db(ALICE), list));
+    assert.equal((await getDoc(doc(db(ALICE), 'shoppingLists', 'T5'))).exists(), true);
+  });
+
   test('a ready-made list cannot be created for someone else', async () => {
     await assertFails(app.createListWithItems(db(BOB), ALICE, 'T2', 'মাসের বাজার', [
       { name: 'চাল', quantity: 1, unit: 'kg', categoryId: 'grocery' },

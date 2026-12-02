@@ -9,7 +9,9 @@ import 'models.dart';
 /// only listen for errors.
 abstract interface class ListRepository {
   Stream<List<ShoppingList>> watchMyLists(String uid);
-  Stream<List<Product>> watchProducts(String listId);
+  /// With [cacheOnly], only what this phone has: used while a new list has
+  /// not reached the server yet, which would refuse to list its items.
+  Stream<List<Product>> watchProducts(String listId, {bool cacheOnly = false});
   Stream<List<Activity>> watchActivities(String uid, {int limit = 30});
 
   /// Returns the new list's id immediately (generated on the device).

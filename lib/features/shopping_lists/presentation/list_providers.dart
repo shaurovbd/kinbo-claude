@@ -30,8 +30,16 @@ final listProvider = Provider.family<AsyncValue<ShoppingList?>, String>((ref, id
   });
 });
 
+/// True while the list was made on this phone and has not reached the server.
+final listPendingProvider = Provider.family<bool, String>(
+  (ref, id) => ref.watch(listProvider(id).select((l) => l.valueOrNull?.hasPendingWrites ?? false)),
+);
+
+/// The items of a list. A list that has not reached the server yet is read
+/// from this phone only; the server would refuse until the list exists there.
+/// When it arrives, this switches to the normal live listener.
 final productsProvider = StreamProvider.family<List<Product>, String>(
-  (ref, id) => ref.watch(listRepositoryProvider).watchProducts(id),
+  (ref, id) => ref.watch(listRepositoryProvider).watchProducts(id, cacheOnly: ref.watch(listPendingProvider(id))),
 );
 
 final activitiesProvider = StreamProvider<List<Activity>>((ref) {
