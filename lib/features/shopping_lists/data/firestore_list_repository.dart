@@ -200,7 +200,7 @@ class FirestoreListRepository implements ListRepository {
     // A batch holds at most 500 writes; templates are far smaller.
     final shown = items.take(480).toList();
     final ref = _lists.doc();
-    final estimated = shown.fold<num>(0, (sum, d) => sum + (d.estimatedPrice ?? 0));
+    final estimated = shown.fold<num>(0, (total, d) => total + (d.estimatedPrice ?? 0));
     final batch = _db.batch();
     batch.set(ref, {
       'name': name.trim(),
@@ -393,7 +393,7 @@ class FirestoreListRepository implements ListRepository {
       }
       batch.update(_list(list.id), {
         'itemCount': FieldValue.increment(chunk.length),
-        'estimatedTotal': FieldValue.increment(chunk.fold<num>(0, (sum, d) => sum + (d.estimatedPrice ?? 0))),
+        'estimatedTotal': FieldValue.increment(chunk.fold<num>(0, (total, d) => total + (d.estimatedPrice ?? 0))),
         ..._touch(user),
       });
       commits.add(batch.commit());

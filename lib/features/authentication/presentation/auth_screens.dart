@@ -57,16 +57,14 @@ class _LanguageToggle extends ConsumerWidget {
 
 /// Page frame of the sign-in screen.
 class _AuthScaffold extends StatelessWidget {
-  const _AuthScaffold({required this.children, this.showBack = false});
+  const _AuthScaffold({required this.children});
 
   final List<Widget> children;
-  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: showBack ? AppBar(backgroundColor: Colors.transparent) : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

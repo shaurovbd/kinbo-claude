@@ -6,10 +6,10 @@ Map<String, RememberedItem> _memory(List<RememberedItem> items) => {for (final i
 
 void main() {
   final memory = _memory([
-    RememberedItem(name: 'পেঁয়াজ', quantity: 2, unit: 'kg', categoryId: 'vegetables', uses: 5, lastPrice: 240, priceQuantity: 2, priceUnit: 'kg'),
-    RememberedItem(name: 'ডিম', quantity: 2, unit: 'hali', categoryId: 'dairy_eggs', uses: 9),
-    RememberedItem(name: 'পেয়ারা', quantity: 1, unit: 'kg', categoryId: 'fruits', uses: 1),
-    RememberedItem(name: 'ব্যাটারি', quantity: 4, unit: 'pcs', categoryId: 'electronics', uses: 2),
+    const RememberedItem(name: 'পেঁয়াজ', quantity: 2, unit: 'kg', categoryId: 'vegetables', uses: 5, lastPrice: 240, priceQuantity: 2, priceUnit: 'kg'),
+    const RememberedItem(name: 'ডিম', quantity: 2, unit: 'hali', categoryId: 'dairy_eggs', uses: 9),
+    const RememberedItem(name: 'পেয়ারা', quantity: 1, unit: 'kg', categoryId: 'fruits', uses: 1),
+    const RememberedItem(name: 'ব্যাটারি', quantity: 4, unit: 'pcs', categoryId: 'electronics', uses: 2),
   ]);
 
   ({String unit, num quantity, String category, num? price}) add(String text) {
