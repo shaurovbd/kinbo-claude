@@ -20,6 +20,8 @@ import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
 import 'list_widgets.dart';
+import 'name_suggestions.dart';
+import 'new_list_sheet.dart';
 import 'product_editor.dart';
 
 /// Show items under category headings (organised like a shop's aisles).
@@ -71,6 +73,17 @@ class ListDetailScreen extends ConsumerWidget {
                 selectedIcon: const Icon(Icons.category),
                 onPressed: () => ref.read(groupByCategoryProvider.notifier).state = !ref.read(groupByCategoryProvider),
               ),
+              if (canEdit)
+                IconButton(
+                  tooltip: s.addIngredients,
+                  icon: const Icon(Icons.soup_kitchen_outlined),
+                  onPressed: () async {
+                    final items = await showRecipeIngredients(context);
+                    if (items == null || items.isEmpty || !context.mounted) return;
+                    fireAndReport(context, ref.read(listRepositoryProvider).addProducts(list, items, user), s.somethingWrong);
+                    showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: ref.read(bnDigitsProvider)), list.name));
+                  },
+                ),
               IconButton(icon: const Icon(Icons.more_vert), tooltip: s.rename, onPressed: () => showListActions(context, ref, list)),
             ],
           ),
@@ -241,7 +254,7 @@ class _Suggestions extends ConsumerWidget {
               onPressed: () {
                 fireAndReport(
                   context,
-                  ref.read(listRepositoryProvider).addProduct(list, ProductDraft(name: item.name, categoryId: item.categoryId, unit: QuickParser.unitFor(item.name)), user),
+                  ref.read(listRepositoryProvider).addProduct(list, rememberedDraft(ref, ProductDraft(name: item.name, categoryId: item.categoryId, unit: QuickParser.unitFor(item.name))), user),
                   s.somethingWrong,
                 );
               },
@@ -410,8 +423,9 @@ class _AddBarState extends ConsumerState<_AddBar> {
     final s = ref.read(stringsProvider);
     final bn = ref.read(bnDigitsProvider);
     final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
-    // "চিনি, ২ কেজি চাল আর ডিম" becomes three items, as with voice input.
-    final drafts = QuickParser.parseMany(text).map((d) => SuggestionEngine.withLearnedCategory(d, history)).toList();
+    // "চিনি, ২ কেজি চাল আর ডিম" becomes three items, as with voice input; what
+    // was not typed comes from last time (amount, unit, price).
+    final drafts = rememberedDrafts(ref, text).map((d) => SuggestionEngine.withLearnedCategory(d, history)).toList();
     if (drafts.isEmpty) return;
     final existing = ref.read(productsProvider(widget.list.id)).valueOrNull ?? const <Product>[];
     final duplicates = drafts
@@ -440,7 +454,7 @@ class _AddBarState extends ConsumerState<_AddBar> {
     final repo = ref.read(listRepositoryProvider);
     final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
     for (final draft in items) {
-      fireAndReport(context, repo.addProduct(widget.list, SuggestionEngine.withLearnedCategory(draft, history), widget.user), s.somethingWrong);
+      fireAndReport(context, repo.addProduct(widget.list, SuggestionEngine.withLearnedCategory(rememberedDraft(ref, draft), history), widget.user), s.somethingWrong);
     }
     showMessage(context, s.addedCount(formatNumber(items.length, bengaliDigits: bn), widget.list.name));
   }
@@ -449,11 +463,24 @@ class _AddBarState extends ConsumerState<_AddBar> {
   Widget build(BuildContext context) {
     final s = ref.s;
     final scheme = Theme.of(context).colorScheme;
+    final waiting = waitingNames(ref.watch(productsProvider(widget.list.id)).valueOrNull ?? const <Product>[]);
     return Material(
       color: scheme.surface,
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: NameSuggestions(
+              controller: _controller,
+              onList: waiting,
+              onPicked: (text) {
+                _controller.text = text;
+                _submit();
+              },
+            ),
+          ),
+          Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           child: Row(children: [
             Expanded(
@@ -495,7 +522,8 @@ class _AddBarState extends ConsumerState<_AddBar> {
               icon: const Icon(Icons.add),
             ),
           ]),
-        ),
+          ),
+        ]),
       ),
     );
   }

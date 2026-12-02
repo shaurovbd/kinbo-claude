@@ -17,9 +17,9 @@ import '../../authentication/presentation/auth_providers.dart';
 import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import '../../shopping_lists/domain/models.dart';
-import '../../shopping_lists/domain/quick_parser.dart';
 import '../../shopping_lists/presentation/list_providers.dart';
 import '../../shopping_lists/presentation/list_widgets.dart';
+import '../../shopping_lists/presentation/name_suggestions.dart';
 import 'home_lists.dart';
 import 'home_spending.dart';
 
@@ -259,7 +259,7 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
   }
 
   void _submit() {
-    final drafts = QuickParser.parseMany(_controller.text);
+    final drafts = rememberedDrafts(ref, _controller.text);
     if (drafts.isEmpty) return;
     final target = _target();
     if (target == null) return;
@@ -272,7 +272,7 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
     if (target == null) return;
     final items = await showVoiceInput(context);
     if (items == null || items.isEmpty || !mounted) return;
-    _addAll(items, target.$1, target.$2);
+    _addAll([for (final d in items) rememberedDraft(ref, d)], target.$1, target.$2);
   }
 
   Future<void> _scan() async {
@@ -289,46 +289,58 @@ class _QuickAddState extends ConsumerState<_QuickAdd> {
       borderRadius: BorderRadius.all(Radius.circular(28)),
       borderSide: BorderSide.none,
     );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [BoxShadow(color: c.shadow, blurRadius: 22, offset: const Offset(0, 8))],
-      ),
-      child: TextField(
-        controller: _controller,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
-        style: TextStyle(color: c.ink),
-        decoration: InputDecoration(
-          hintText: s.quickAddHint,
-          hintStyle: TextStyle(color: c.inkSoft),
-          filled: true,
-          fillColor: c.card,
-          border: round,
-          enabledBorder: round,
-          focusedBorder: round.copyWith(borderSide: BorderSide(color: c.link, width: 2)),
-          prefixIcon: Icon(Icons.add, color: c.link),
-          suffixIcon: ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _controller,
-            builder: (context, value, _) {
-              final typing = value.text.trim().isNotEmpty;
-              return Row(mainAxisSize: MainAxisSize.min, children: [
-                if (!typing)
-                  IconButton(icon: Icon(Icons.qr_code_scanner, color: c.ink), tooltip: s.scanBarcode, onPressed: _scan),
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: IconButton.filled(
-                    style: IconButton.styleFrom(backgroundColor: HomeColors.action, foregroundColor: HomeColors.onAction),
-                    icon: Icon(typing ? Icons.send_rounded : Icons.mic_none),
-                    tooltip: typing ? s.create : s.voiceInput,
-                    onPressed: typing ? _submit : _voice,
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [BoxShadow(color: c.shadow, blurRadius: 22, offset: const Offset(0, 8))],
+        ),
+        child: TextField(
+          controller: _controller,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          style: TextStyle(color: c.ink),
+          decoration: InputDecoration(
+            hintText: s.quickAddHint,
+            hintStyle: TextStyle(color: c.inkSoft),
+            filled: true,
+            fillColor: c.card,
+            border: round,
+            enabledBorder: round,
+            focusedBorder: round.copyWith(borderSide: BorderSide(color: c.link, width: 2)),
+            prefixIcon: Icon(Icons.add, color: c.link),
+            suffixIcon: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _controller,
+              builder: (context, value, _) {
+                final typing = value.text.trim().isNotEmpty;
+                return Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (!typing)
+                    IconButton(icon: Icon(Icons.qr_code_scanner, color: c.ink), tooltip: s.scanBarcode, onPressed: _scan),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: IconButton.filled(
+                      style: IconButton.styleFrom(backgroundColor: HomeColors.action, foregroundColor: HomeColors.onAction),
+                      icon: Icon(typing ? Icons.send_rounded : Icons.mic_none),
+                      tooltip: typing ? s.create : s.voiceInput,
+                      onPressed: typing ? _submit : _voice,
+                    ),
                   ),
-                ),
-              ]);
-            },
+                ]);
+              },
+            ),
           ),
         ),
       ),
-    );
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: NameSuggestions(
+          controller: _controller,
+          onPicked: (text) {
+            _controller.text = text;
+            _submit();
+          },
+        ),
+      ),
+    ]);
   }
 }

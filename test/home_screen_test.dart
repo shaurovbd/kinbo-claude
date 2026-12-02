@@ -11,6 +11,7 @@ import 'package:kinbo/features/dashboard/presentation/home_screen.dart';
 import 'package:kinbo/features/insights/domain/insights_repository.dart';
 import 'package:kinbo/features/insights/presentation/insights_providers.dart';
 import 'package:kinbo/features/shopping_lists/domain/models.dart';
+import 'package:kinbo/features/shopping_lists/domain/item_memory.dart';
 import 'package:kinbo/features/shopping_lists/presentation/list_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -59,6 +60,7 @@ void main() {
           monthStatsProvider.overrideWith((ref, month) => Stream.value(stats)),
           budgetProvider.overrideWith((ref, month) => Stream.value(budget)),
           expensesProvider.overrideWith((ref, month) => Stream.value(const <Expense>[])),
+          itemMemoryProvider.overrideWith((ref) => Stream.value(const <String, RememberedItem>{})),
         ],
         child: MaterialApp(
           theme: dark ? AppTheme.dark() : AppTheme.light(),

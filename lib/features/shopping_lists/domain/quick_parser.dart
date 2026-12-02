@@ -66,7 +66,7 @@ abstract final class QuickParser {
 
   /// Units that mean a fixed count (4 or 12). "৫ ডিম" is five eggs, not five
   /// hali, so these apply only when no number was typed either.
-  static const _countUnits = {'hali', 'dozen'};
+  static const countUnits = {'hali', 'dozen'};
 
   /// Endings Bangla adds to a noun: চালের, ডিমগুলো, মাছটা, আলুর, তেলে...
   static const _bnSuffixes = [
@@ -91,7 +91,7 @@ abstract final class QuickParser {
     // unit is the last one that has one.
     final words = _words(name).toList().reversed.join(' ');
     final unit = _match(words, _unitsByItem) ?? 'pcs';
-    return quantityGiven && _countUnits.contains(unit) ? 'pcs' : unit;
+    return quantityGiven && countUnits.contains(unit) ? 'pcs' : unit;
   }
 
   static Iterable<String> _words(String text) => normalizeBangla(text.toLowerCase())
@@ -117,7 +117,11 @@ abstract final class QuickParser {
     return null;
   }
 
-  static ProductDraft parse(String input) {
+  static ProductDraft parse(String input) => parseDetailed(input).draft;
+
+  /// Like [parse], and says whether an amount and a unit were typed, so
+  /// remembered ones can fill in only what was left out.
+  static ({ProductDraft draft, bool hadQuantity, bool hadUnit}) parseDetailed(String input) {
     final tokens = toAsciiDigits(input.trim())
         // "1,200" and "1,20,000" are one number each.
         .replaceAllMapped(RegExp(r'(\d),(?=\d)'), (m) => m[1]!)
@@ -143,17 +147,27 @@ abstract final class QuickParser {
       }
     }
     final name = nameParts.join(' ');
-    return ProductDraft(
-      name: name.isEmpty ? input.trim() : name,
-      quantity: quantity ?? 1,
-      unit: unit ?? unitFor(name, quantityGiven: quantity != null),
-      categoryId: guessCategory(name),
+    return (
+      draft: ProductDraft(
+        name: name.isEmpty ? input.trim() : name,
+        quantity: quantity ?? 1,
+        unit: unit ?? unitFor(name, quantityGiven: quantity != null),
+        categoryId: guessCategory(name),
+      ),
+      hadQuantity: quantity != null,
+      hadUnit: unit != null,
     );
   }
 
   /// Splits speech or text with several items — "দুই কেজি চাল আর এক হালি
   /// ডিম", "rice, eggs and milk" — and parses each part.
-  static List<ProductDraft> parseMany(String input) {
+  static List<ProductDraft> parseMany(String input) => [for (final p in _parts(input)) parse(p)];
+
+  /// [parseMany] with [parseDetailed]'s flags.
+  static List<({ProductDraft draft, bool hadQuantity, bool hadUnit})> parseManyDetailed(String input) =>
+      [for (final p in _parts(input)) parseDetailed(p)];
+
+  static Iterable<String> _parts(String input) {
     final joined = input.replaceAllMapped(
       RegExp(r'(^|\s)(আর|এবং|ও|and)(?=\s|$)', caseSensitive: false),
       (m) => '${m[1]},',
@@ -162,8 +176,6 @@ abstract final class QuickParser {
         // A comma between digits ("১,২০০ গ্রাম") is a thousands separator.
         .split(RegExp(r'(?:(?<![0-9০-৯]),|,(?![0-9০-৯])|[،।;\n])+'))
         .map((part) => part.trim())
-        .where((part) => part.isNotEmpty)
-        .map(parse)
-        .toList();
+        .where((part) => part.isNotEmpty);
   }
 }

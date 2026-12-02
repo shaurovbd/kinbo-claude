@@ -99,6 +99,13 @@ class AppStrings {
   // Lists
   String get newList => t('নতুন লিস্ট', 'New list');
   String get emptyList => t('খালি লিস্ট', 'Empty list');
+  String get fromRecipe => t('রান্না অনুযায়ী', 'From a recipe');
+  String get addIngredients => t('রান্নার উপকরণ যোগ করুন', 'Add ingredients for a dish');
+  String get servings => t('কতজনের জন্য', 'Servings');
+  String people(String n) => t('$n জন', '$n people');
+  String get morePeople => t('আরও একজন', 'One more person');
+  String get fewerPeople => t('একজন কম', 'One person fewer');
+  String addItems(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
   String get readyMadeLists => t('তৈরি লিস্ট', 'Ready-made lists');
   String itemCount(String n) => t('$n-টি পণ্য', '$n items');
   String createWithItems(String n) => t('লিস্ট তৈরি করুন ($n-টি পণ্য)', 'Create list ($n items)');
