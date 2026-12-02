@@ -3,9 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
+import '../../../core/platform/native_share.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/feedback.dart';
@@ -17,6 +19,7 @@ import '../../shopping_lists/domain/models.dart';
 import '../../shopping_lists/presentation/list_providers.dart';
 import '../data/firestore_collaboration_repository.dart';
 import '../domain/collaboration_repository.dart';
+import '../domain/invite_code.dart';
 
 final collaborationRepositoryProvider = Provider<CollaborationRepository>(
   (ref) => FirestoreCollaborationRepository(ref.watch(firestoreProvider)),
@@ -155,50 +158,109 @@ class MembersScreen extends ConsumerWidget {
   }
 }
 
-/// Shows the new code big, with copy buttons for the code and a ready message.
+/// The new invite: the code big, a QR for someone nearby, and one tap to
+/// send it on WhatsApp, Messenger or any other app.
 Future<void> showInviteCode(BuildContext context, WidgetRef ref, ShoppingList list, Invite invite) {
   final s = ref.read(stringsProvider);
   final lang = ref.read(settingsProvider).languageCode;
+  final from = firstName(ref.read(currentUserProvider)?.displayName ?? '');
   final until = DateFormat('d MMMM', lang).format(invite.expiresAt);
-  final spaced = '${invite.code.substring(0, 4)} ${invite.code.substring(4)}';
-  final message = s.inviteMessage(list.name, spaced);
-  return showDialog<void>(
+  final spaced = InviteCode.spaced(invite.code);
+  final message = s.inviteMessage(from.isEmpty ? 'Kinbo' : from, list.name, spaced);
+
+  Future<void> sendTo(List<String> app, String appName) async {
+    if (await NativeShare.shareTo(app, message)) return;
+    if (context.mounted) showMessage(context, s.appNotInstalled(appName));
+    await NativeShare.share(message, title: s.inviteTitle(list.name));
+  }
+
+  return showModalBottomSheet<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(s.inviteCode),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(14)),
-          child: SelectableText(
-            spaced,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: 3, color: AppColors.onBrand),
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(s.inviteTitle(list.name),
+              textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              child: QrImageView(
+                data: InviteCode.link(invite.code),
+                size: 168,
+                padding: EdgeInsets.zero,
+                backgroundColor: Colors.white,
+                semanticsLabel: s.inviteCode,
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text('${roleLabel(s, invite.role)} · ${s.validUntil(until)}', textAlign: TextAlign.center),
-        const SizedBox(height: 6),
-        Text(s.inviteHow, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodySmall),
-      ]),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: invite.code));
-            showMessage(context, s.copied);
-          },
-          child: Text(s.copyCode),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: message));
-            Navigator.pop(ctx);
-            showMessage(context, s.messageCopied);
-          },
-          child: Text(s.copyMessage),
-        ),
-      ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(color: AppColors.brandSoft, borderRadius: BorderRadius.circular(14)),
+            child: SelectableText(
+              spaced,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 3, color: AppColors.onBrand),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text('${roleLabel(s, invite.role)} · ${s.validUntil(until)}', textAlign: TextAlign.center),
+          const SizedBox(height: 4),
+          Text(s.inviteHow, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              backgroundColor: const Color(0xFF1A8F4A), // WhatsApp-like green, white text readable
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => sendTo(NativeShare.whatsApp, 'WhatsApp'),
+            icon: const Icon(Icons.chat),
+            label: Text(s.sendOnWhatsApp),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              backgroundColor: const Color(0xFF0866D6), // Messenger-like blue
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => sendTo(NativeShare.messenger, 'Messenger'),
+            icon: const Icon(Icons.messenger_outline),
+            label: Text(s.sendOnMessenger),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () async {
+                  if (!await NativeShare.share(message, title: s.inviteTitle(list.name)) && context.mounted) {
+                    showMessage(context, s.messageCopied);
+                  }
+                },
+                icon: const Icon(Icons.share_outlined),
+                label: Text(s.sendOtherApp, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: invite.code));
+                showMessage(context, s.copied);
+              },
+              icon: const Icon(Icons.copy, size: 18),
+              label: Text(s.copyCode),
+            ),
+          ]),
+        ]),
+      ),
     ),
   );
 }
@@ -299,13 +361,15 @@ class _JoinWithCodeCardState extends ConsumerState<JoinWithCodeCard> {
     super.dispose();
   }
 
-  Future<void> _join() async {
+  Future<void> _join([String? text]) async {
     final s = ref.read(stringsProvider);
     final user = ref.read(currentUserProvider);
-    if (user == null || _controller.text.trim().isEmpty) return;
+    final raw = text ?? _controller.text;
+    if (user == null || raw.trim().isEmpty) return;
+    final code = InviteCode.find(raw) ?? raw;
     setState(() => _busy = true);
     try {
-      final listId = await ref.read(collaborationRepositoryProvider).joinWithCode(_controller.text, user);
+      final listId = await ref.read(collaborationRepositoryProvider).joinWithCode(code, user);
       _controller.clear();
       if (mounted) {
         showMessage(context, s.joined);
@@ -325,6 +389,41 @@ class _JoinWithCodeCardState extends ConsumerState<JoinWithCodeCard> {
     }
   }
 
+  /// A whole message pasted into the box becomes just its code.
+  void _onChanged(String text) {
+    if (text.length <= 9) return;
+    final code = InviteCode.find(text);
+    if (code == null) return;
+    final spaced = InviteCode.spaced(code);
+    _controller.value = TextEditingValue(text: spaced, selection: TextSelection.collapsed(offset: spaced.length));
+  }
+
+  Future<void> _paste() async {
+    final s = ref.read(stringsProvider);
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    final code = InviteCode.find(text);
+    if (!mounted) return;
+    if (code == null) {
+      showMessage(context, s.noCodeFound);
+      return;
+    }
+    _controller.text = InviteCode.spaced(code);
+    await _join(code);
+  }
+
+  Future<void> _scan() async {
+    final s = ref.read(stringsProvider);
+    final scanned = await context.push<String>('/scan');
+    if (!mounted || scanned == null) return;
+    final code = InviteCode.find(scanned);
+    if (code == null) {
+      showMessage(context, s.noCodeFound);
+      return;
+    }
+    _controller.text = InviteCode.spaced(code);
+    await _join(code);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = ref.s;
@@ -341,6 +440,7 @@ class _JoinWithCodeCardState extends ConsumerState<JoinWithCodeCard> {
               controller: _controller,
               textCapitalization: TextCapitalization.characters,
               autocorrect: false,
+              onChanged: _onChanged,
               onSubmitted: (_) => _join(),
               decoration: InputDecoration(hintText: 'K7P2 QX9M', labelText: s.inviteCode),
             ),
@@ -357,6 +457,11 @@ class _JoinWithCodeCardState extends ConsumerState<JoinWithCodeCard> {
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                 : Text(s.join),
           ),
+        ]),
+        const SizedBox(height: 4),
+        Wrap(spacing: 4, children: [
+          TextButton.icon(onPressed: _busy ? null : _paste, icon: const Icon(Icons.content_paste, size: 18), label: Text(s.pasteCode)),
+          TextButton.icon(onPressed: _busy ? null : _scan, icon: const Icon(Icons.qr_code_scanner, size: 18), label: Text(s.scanInviteQr)),
         ]),
       ]),
     );
