@@ -218,6 +218,17 @@ describe('allowed: members', () => {
     await assertSucceeds(app.removeMember(db(ALICE), list, 'bob'));
   });
 
+  test('every member shows and removes their own photo; the owner removes a member with theirs', async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.setMyPhoto(db(ALICE), ALICE, list, 'https://example.com/a.jpg'));
+    await assertSucceeds(app.setMyPhoto(db(BOB), BOB, list, 'https://example.com/b.jpg'));
+    await assertSucceeds(app.setMyPhoto(db(CAROL), CAROL, list, 'https://example.com/c.jpg'));
+    await assertSucceeds(app.setMyPhoto(db(CAROL), CAROL, list, null));
+    await assertSucceeds(app.setMyPhoto(db(BOB), BOB, list, null));
+    await assertSucceeds(app.leave(db(BOB), BOB, list));
+    await assertSucceeds(app.removeMember(db(ALICE), await view('L1'), 'carol'));
+  });
+
   test('owner hands the list over when deleting the account', async () => {
     const list = await sharedList();
     await assertSucceeds(app.handOver(db(ALICE), ALICE, list, 'bob'));
@@ -233,6 +244,24 @@ function expectMembers(list, ids) {
 }
 
 // ---------------------------------------------------------------- denied
+
+describe('denied: member photos', () => {
+  test("nobody sets or removes someone else's photo", async () => {
+    const list = await sharedList();
+    await assertSucceeds(app.setMyPhoto(db(ALICE), ALICE, list, 'https://example.com/a.jpg'));
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { 'memberPhotos.alice': 'https://evil.example/x.jpg' }));
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { 'memberPhotos.alice': deleteField() }));
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { 'memberPhotos.carol': 'https://evil.example/x.jpg' }));
+  });
+
+  test('a photo goes with nothing else, is a https link, and only from a member', async () => {
+    const list = await sharedList();
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { 'memberPhotos.bob': 'javascript:alert(1)' }));
+    await assertFails(updateDoc(doc(raw(BOB), 'shoppingLists', 'L1'), { 'memberPhotos.bob': 'https://example.com/b.jpg', 'roles.bob': 'owner' }));
+    await assertFails(updateDoc(doc(raw(CAROL), 'shoppingLists', 'L1'), { 'memberPhotos.carol': 'https://example.com/c.jpg', name: 'x' }));
+    await assertFails(app.setMyPhoto(db(DAVE), DAVE, list, 'https://example.com/d.jpg'));
+  });
+});
 
 describe('denied: issue 1 — leaving cannot raise anyone\'s role', () => {
   test('viewer leaves and sets own role to owner', async () => {

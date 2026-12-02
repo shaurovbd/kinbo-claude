@@ -18,7 +18,7 @@ service cloud.firestore {
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     // Fields only the owner (or a join/leave) may change. joinCode is a legacy
     // field from before Phase 6 fixes; inviteEpoch invalidates old codes.
-    function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'joinCode', 'inviteEpoch']; }
+    function membership() { return ['ownerId', 'memberIds', 'roles', 'memberNames', 'memberPhotos', 'joinCode', 'inviteEpoch']; }
     // True when the write changes no one's role or name but the caller's own.
     function onlyMyMembership() {
       return request.resource.data.roles.diff(resource.data.roles).affectedKeys().hasOnly([me()])
@@ -96,6 +96,16 @@ service cloud.firestore {
         && onlyMyMembership()
         && request.resource.data.roles[me()] in ['editor', 'viewer']
         && validJoin(listId, request.resource.data.roles[me()]);
+
+      // Any member shows (or removes) their own profile photo, nobody else's.
+      allow update: if signedIn() && me() in resource.data.memberIds
+        && changed().hasOnly(['memberPhotos'])
+        && request.resource.data.get('memberPhotos', {})
+             .diff(resource.data.get('memberPhotos', {})).affectedKeys().hasOnly([me()])
+        && (!(me() in request.resource.data.get('memberPhotos', {}))
+            || (request.resource.data.memberPhotos[me()] is string
+                && request.resource.data.memberPhotos[me()].size() <= 1000
+                && request.resource.data.memberPhotos[me()].matches('^https://.*')));
 
       // Leave a list (not the owner).
       allow update: if signedIn()

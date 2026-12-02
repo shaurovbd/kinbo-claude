@@ -409,12 +409,17 @@ export const removeMember = (db, list, memberId) =>
     memberIds: arrayRemove(memberId),
     [`roles.${memberId}`]: deleteField(),
     [`memberNames.${memberId}`]: deleteField(),
+    [`memberPhotos.${memberId}`]: deleteField(),
     inviteEpoch: increment(1),
   });
 
 export const revokeInvites = (db, list) => updateDoc(listRef(db, list.id), { inviteEpoch: increment(1) });
 
 export const removeLegacyJoinCode = (db, list) => updateDoc(listRef(db, list.id), { joinCode: deleteField() });
+
+/** The app keeps each member's own profile photo on the list (null removes it). */
+export const setMyPhoto = (db, user, list, url) =>
+  updateDoc(listRef(db, list.id), { [`memberPhotos.${user.uid}`]: url ?? deleteField() });
 
 export const leave = (db, user, list) =>
   updateDoc(listRef(db, list.id), {

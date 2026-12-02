@@ -61,7 +61,7 @@ class ListDetailScreen extends ConsumerWidget {
                   child: Row(children: [
                     if (list.isShared)
                       for (final id in list.memberIds.take(3))
-                        Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: list.memberNames[id] ?? '?', size: 26))
+                        Padding(padding: const EdgeInsets.only(left: 2), child: InitialAvatar(name: list.memberNames[id] ?? '?', photoUrl: list.photoOf(id), size: 26))
                     else
                       Icon(Icons.person_add_alt_1_outlined, semanticLabel: s.members),
                   ]),
@@ -302,8 +302,10 @@ class _ProductRow extends ConsumerWidget {
 
     final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}';
     final meta = p.isPurchased
-        ? '$qty · ${s.boughtBy(p.purchasedByName ?? '')}'
-        : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(p.addedByName)}' : ''}';
+        ? '$qty · ${s.boughtBy(firstName(p.purchasedByName ?? ''))}'
+        : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(firstName(p.addedByName))}' : ''}';
+    // Who bought it, as a face: the buyer's photo, or their initial.
+    final buyerName = p.purchasedByName ?? list.memberNames[p.purchasedBy] ?? '?';
     final price = p.isPurchased ? p.effectivePrice : p.estimatedPrice;
 
     Future<void> toggle() async {
@@ -381,7 +383,15 @@ class _ProductRow extends ConsumerWidget {
                       color: p.isPurchased ? scheme.onSurfaceVariant : scheme.onSurface,
                     ),
                   ),
-                  Text(meta, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Row(children: [
+                    if (p.isPurchased) ...[
+                      InitialAvatar(name: buyerName, photoUrl: list.photoOf(p.purchasedBy), size: 18),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(meta, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ),
+                  ]),
                 ]),
               ),
               if (p.hasPendingWrites)

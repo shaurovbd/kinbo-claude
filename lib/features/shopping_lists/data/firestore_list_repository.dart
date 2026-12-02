@@ -33,6 +33,10 @@ class FirestoreListRepository implements ListRepository {
       .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
 
   @override
+  Future<void> setMyPhoto(ShoppingList list, String uid, String? photoUrl) =>
+      _lists.doc(list.id).update({'memberPhotos.$uid': photoUrl ?? FieldValue.delete()});
+
+  @override
   Stream<List<Product>> watchProducts(String listId, {bool cacheOnly = false}) => _products(listId)
       .orderBy('sortOrder')
       .snapshots(includeMetadataChanges: true, source: cacheOnly ? ListenSource.cache : ListenSource.defaultSource)

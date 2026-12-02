@@ -45,6 +45,25 @@ final myListsProvider = StreamProvider<List<ShoppingList>>((ref) {
   return ref.watch(listRepositoryProvider).watchMyLists(user.uid);
 });
 
+/// Keeps the user's profile photo on each of their lists, so the other
+/// members see it. Writes only when it differs; a refused write (rules not
+/// yet published) is not retried until the app restarts.
+final photoSyncProvider = Provider<void>((ref) {
+  final tried = <String>{};
+  ref.listen<AsyncValue<List<ShoppingList>>>(myListsProvider, (_, next) {
+    final user = ref.read(currentUserProvider);
+    final lists = next.valueOrNull;
+    if (user == null || lists == null) return;
+    final photo = user.photoUrl;
+    final want = photo != null && photo.startsWith('https://') ? photo : null;
+    for (final l in lists) {
+      if (l.hasPendingWrites || l.memberPhotos[user.uid] == want) continue;
+      if (!tried.add('${l.id}|$want')) continue;
+      ref.read(listRepositoryProvider).setMyPhoto(l, user.uid, want).catchError((Object _) {});
+    }
+  }, fireImmediately: true);
+});
+
 final activeListsProvider = Provider<AsyncValue<List<ShoppingList>>>(
   (ref) => ref.watch(myListsProvider).whenData((l) => l.where((x) => !x.archived).toList()),
 );

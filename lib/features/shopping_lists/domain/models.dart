@@ -33,6 +33,7 @@ class ShoppingList {
     this.hasPendingWrites = false,
     this.inviteEpoch = 0,
     this.hasLegacyJoinCode = false,
+    this.memberPhotos = const {},
   });
 
   final String id;
@@ -41,6 +42,9 @@ class ShoppingList {
   final List<String> memberIds;
   final Map<String, ListRole> roles;
   final Map<String, String> memberNames;
+
+  /// Profile photo links, each written by that member.
+  final Map<String, String> memberPhotos;
   final bool archived;
   final num estimatedTotal;
   final num actualTotal;
@@ -61,6 +65,7 @@ class ShoppingList {
   bool get isShared => memberIds.length > 1;
   double get progress => itemCount == 0 ? 0 : (purchasedCount / itemCount).clamp(0, 1).toDouble();
   ListRole? roleOf(String uid) => roles[uid];
+  String? photoOf(String? uid) => uid == null ? null : memberPhotos[uid];
   bool canEdit(String uid) => roleOf(uid) == ListRole.owner || roleOf(uid) == ListRole.editor;
 
   factory ShoppingList.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -87,6 +92,10 @@ class ShoppingList {
       hasPendingWrites: doc.metadata.hasPendingWrites,
       inviteEpoch: _num(d['inviteEpoch']).toInt(),
       hasLegacyJoinCode: d.containsKey('joinCode'),
+      memberPhotos: {
+        for (final e in strMap(d['memberPhotos']).entries)
+          if (e.value is String && (e.value as String).startsWith('https://')) e.key: e.value as String,
+      },
     );
   }
 }

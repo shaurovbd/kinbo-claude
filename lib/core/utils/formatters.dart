@@ -75,3 +75,19 @@ String normalizeBangla(String input) => input
     .replaceAll('\u09DF', '\u09AF\u09BC')
     .replaceAll('\u09DC', '\u09A1\u09BC')
     .replaceAll('\u09DD', '\u09A2\u09BC');
+
+/// "Hasan Zakaria" → "Hasan", "Md. Rahim Uddin" → "Rahim": the name people
+/// call someone by. Common title words in front are skipped.
+String firstName(String fullName) {
+  final words = fullName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '';
+  for (final w in words) {
+    if (!_titleWords.contains(w.toLowerCase().replaceAll('.', '').replaceAll('ঃ', ''))) return w;
+  }
+  return words.first;
+}
+
+const _titleWords = {
+  'md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'mr', 'mrs', 'ms', 'dr', 'sk', 'sheikh',
+  'মো', 'মোহাম্মদ', 'মুহাম্মদ', 'মোছা', 'ডা', 'শেখ',
+};
