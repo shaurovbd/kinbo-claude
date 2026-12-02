@@ -31,7 +31,7 @@ class _AuthListenable extends ChangeNotifier {
   }
 }
 
-const _publicPaths = {'/login', '/email-login', '/forgot-password'};
+const _publicPaths = {'/login'};
 
 final routerProvider = Provider<GoRouter>((ref) {
   final repo = ref.watch(authRepositoryProvider);
@@ -50,8 +50,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/email-login', builder: (_, __) => const EmailLoginScreen()),
-      GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
       GoRoute(path: '/scan', builder: (_, __) => const ScanScreen()),
       GoRoute(
         path: '/lists/:id',

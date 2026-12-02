@@ -47,7 +47,6 @@ class AppStrings {
   String get resetSent => t('ইমেইলে রিসেট লিংক পাঠানো হয়েছে।', 'Reset link sent to your email.');
   String get or => t('অথবা', 'or');
   String get continueWithGoogle => t('Google দিয়ে চালিয়ে যান', 'Continue with Google');
-  String get oldEmailLogin => t('আগের ইমেইল অ্যাকাউন্ট দিয়ে লগইন', 'Log in to an existing email account');
   String googleFailed(String code) => t('Google দিয়ে লগইন হয়নি ($code)।', 'Google sign-in failed ($code).');
   String get noAccount => t('অ্যাকাউন্ট নেই?', "Don't have an account?");
   String get haveAccount => t('অ্যাকাউন্ট আছে?', 'Already have an account?');

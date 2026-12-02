@@ -50,15 +50,15 @@ void main() {
           theme: dark ? AppTheme.dark() : AppTheme.light(),
           routerConfig: GoRouter(initialLocation: '/login', routes: [
             GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-            GoRoute(path: '/email-login', builder: (_, __) => const EmailLoginScreen()),
           ]),
         ),
       );
 
-  testWidgets('login offers Google with its icon and no fields', (tester) async {
+  testWidgets('login offers only Google, with its icon', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(TextButton), findsNothing);
     expect(find.text('Google দিয়ে চালিয়ে যান'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is GoogleGPainter), findsOneWidget);
     await tester.tap(find.byType(GoogleButton));
@@ -73,14 +73,5 @@ void main() {
     await tester.tap(find.byType(GoogleButton));
     await tester.pumpAndSettle();
     expect(find.textContaining('clientConfigurationError'), findsOneWidget);
-  });
-
-  testWidgets('existing email accounts can still get in', (tester) async {
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('আগের ইমেইল অ্যাকাউন্ট দিয়ে লগইন'));
-    await tester.pumpAndSettle();
-    expect(find.byType(EmailLoginScreen), findsOneWidget);
-    expect(find.byType(TextFormField), findsNWidgets(2));
   });
 }
