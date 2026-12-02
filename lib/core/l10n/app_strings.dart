@@ -226,11 +226,20 @@ class AppStrings {
   String get roleViewerHelp => t('শুধু দেখতে পারবে', 'Can only view');
   String get inviteCode => t('ইনভাইট কোড', 'Invite code');
   String validUntil(String date) => t('$date পর্যন্ত চালু', 'valid until $date');
-  String get inviteHow => t('Kinbo অ্যাপের অ্যাক্টিভিটি ট্যাবে এই কোড দিলে লিস্টে যোগ হবে।', 'Enter this code in the Kinbo app, Activity tab, to join.');
-  String inviteMessage(String list, String code) => t(
-        'Kinbo-তে আমার "$list" বাজারের লিস্টে যোগ দাও। অ্যাপের অ্যাক্টিভিটি ট্যাবে এই কোড দাও: $code',
-        'Join my "$list" shopping list on Kinbo. Enter this code in the Activity tab: $code',
+  String get inviteHow => t('সামনে থাকলে Kinbo-র স্ক্যানার দিয়ে QR স্ক্যান করলেই যোগ হবে। দূরে থাকলে নিচ থেকে পাঠান।',
+      "Nearby? Scan this QR with Kinbo's scanner. Far away? Send it below.");
+  String inviteMessage(String from, String list, String code) => t(
+        '$from আপনাকে Kinbo-র "$list" বাজারের লিস্টে যোগ দিতে ডেকেছেন 🛒\n\nকোড: $code\n\nKinbo অ্যাপে অ্যাক্টিভিটি ট্যাবে "ইনভাইট কোড" ঘরে কোডটা দিন, অথবা পুরো মেসেজটাই পেস্ট করুন।',
+        '$from invited you to the "$list" shopping list on Kinbo 🛒\n\nCode: $code\n\nIn the Kinbo app, Activity tab, enter the code in "Invite code", or paste this whole message.',
       );
+  String inviteTitle(String list) => t('"$list" লিস্টে দাওয়াত', 'Invite to "$list"');
+  String get sendOnWhatsApp => t('WhatsApp-এ পাঠান', 'Send on WhatsApp');
+  String get sendOnMessenger => t('Messenger-এ পাঠান', 'Send on Messenger');
+  String get sendOtherApp => t('অন্য অ্যাপে (imo, SMS…)', 'Other apps (SMS, email…)');
+  String appNotInstalled(String app) => t('$app নেই, অন্য অ্যাপ বেছে নিন', '$app is not installed; pick another app');
+  String get pasteCode => t('পেস্ট করুন', 'Paste');
+  String get scanInviteQr => t('QR স্ক্যান করুন', 'Scan QR');
+  String get noCodeFound => t('এতে কোনো ইনভাইট কোড পাওয়া যায়নি', 'No invite code found in that');
   String get copyCode => t('কোড কপি', 'Copy code');
   String get copyMessage => t('মেসেজ কপি করুন', 'Copy message');
   String get copied => t('কপি হয়েছে', 'Copied');

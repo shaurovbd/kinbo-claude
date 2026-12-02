@@ -10,6 +10,7 @@ it runs, then this script applies Kinbo's settings:
   * release signing from android/key.properties when present
   * app label "Kinbo" and INTERNET permission
   * launcher icon and native splash from tool/android_res
+  * MainActivity with the kinbo/share channel (share sheet, send to one app)
 
 It is idempotent: running it twice changes nothing the second time.
 """
@@ -142,9 +143,67 @@ def configure_resources() -> None:
     shutil.copytree(source, target, dirs_exist_ok=True)
 
 
+MAIN_ACTIVITY = """package {package}
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+// Kinbo: sharing text without a plugin. "share" opens the system share sheet;
+// "shareTo" sends straight to one app (WhatsApp, Messenger) and answers false
+// when that app is not installed.
+class MainActivity : FlutterActivity() {{
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kinbo/share").setMethodCallHandler {{ call, result ->
+            val text = call.argument<String>("text") ?: ""
+            val send = Intent(Intent.ACTION_SEND).apply {{
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }}
+            when (call.method) {{
+                "share" -> {{
+                    try {{
+                        startActivity(Intent.createChooser(send, call.argument<String>("title")))
+                        result.success(true)
+                    }} catch (e: ActivityNotFoundException) {{
+                        result.success(false)
+                    }}
+                }}
+                "shareTo" -> {{
+                    send.setPackage(call.argument<String>("package"))
+                    try {{
+                        startActivity(send)
+                        result.success(true)
+                    }} catch (e: ActivityNotFoundException) {{
+                        result.success(false)
+                    }}
+                }}
+                else -> result.notImplemented()
+            }}
+        }}
+    }}
+}}
+"""
+
+
+def configure_main_activity() -> None:
+    found = list((ROOT / "app" / "src" / "main").glob("**/MainActivity.kt"))
+    if len(found) != 1:
+        fail(f"expected one MainActivity.kt, found {len(found)}")
+    path = found[0]
+    match = re.search(r"^package\s+([\w.]+)", read(path), re.M)
+    if not match:
+        fail("no package line in MainActivity.kt")
+    path.write_text(MAIN_ACTIVITY.format(package=match.group(1)), encoding="utf-8")
+
+
 if __name__ == "__main__":
     configure_settings()
     configure_app()
     configure_manifest()
     configure_resources()
+    configure_main_activity()
     print("configure_android: done")
