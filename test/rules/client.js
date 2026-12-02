@@ -88,7 +88,7 @@ export function createList(db, user, id, name) {
   return commitThenLog(batch, () => logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list'));
 }
 
-export function createListWithItems(db, user, id, name, items) {
+export async function createListWithItems(db, user, id, name, items) {
   const batch = writeBatch(db);
   batch.set(listRef(db, id), {
     name,
@@ -105,8 +105,7 @@ export function createListWithItems(db, user, id, name, items) {
     ...touch(user),
   });
   const first = Date.now();
-  items.forEach((d, i) => {
-    batch.set(doc(collection(db, 'shoppingLists', id, 'products')), {
+  const docs = items.map((d, i) => ({
       name: d.name,
       nameLower: d.name.toLowerCase(),
       quantity: d.quantity,
@@ -120,9 +119,9 @@ export function createListWithItems(db, user, id, name, items) {
       addedAt: serverTimestamp(),
       sortOrder: first + i,
       updatedAt: serverTimestamp(),
-    });
-  });
-  return commitThenLog(batch, () => logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list'));
+  }));
+  await commitItemBatches(db, batch, id, docs);
+  await logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list').catch(() => {});
 }
 
 export const renameList = (db, user, list, name) => updateDoc(listRef(db, list.id), { name, ...touch(user) });
@@ -130,17 +129,40 @@ export const renameList = (db, user, list, name) => updateDoc(listRef(db, list.i
 export const setArchived = (db, user, list, archived) =>
   updateDoc(listRef(db, list.id), { status: archived ? 'archived' : 'active', ...touch(user) });
 
+// Same batch sizes as the app (FirestoreListRepository): rules may read at
+// most 20 documents per batch.
+export const ITEMS_PER_BATCH = 8;
+export const DELETES_PER_BATCH = 15;
+
+/** first, then the items, at most ITEMS_PER_BATCH per batch, committed in order. */
+async function commitItemBatches(db, first, listId, items) {
+  const batches = [first];
+  let inBatch = 0;
+  for (const item of items) {
+    if (inBatch === ITEMS_PER_BATCH) {
+      batches.push(writeBatch(db));
+      inBatch = 0;
+    }
+    batches[batches.length - 1].set(doc(collection(db, 'shoppingLists', listId, 'products')), item);
+    inBatch++;
+  }
+  await Promise.all(batches.map((b) => b.commit()));
+}
+
 export async function deleteList(db, list) {
   const queries = [
     collection(db, 'shoppingLists', list.id, 'products'),
     query(collection(db, 'shoppingLists', list.id, 'activities'), where('memberIds', 'array-contains', list.ownerId)),
   ];
   for (const q of queries) {
-    const snap = await getDocs(query(q, limit(200)));
-    if (snap.empty) continue;
-    const batch = writeBatch(db);
-    snap.docs.forEach((d) => batch.delete(d.ref));
-    await batch.commit();
+    for (;;) {
+      const snap = await getDocs(query(q, limit(DELETES_PER_BATCH)));
+      if (snap.empty) break;
+      const batch = writeBatch(db);
+      snap.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+      if (snap.size < DELETES_PER_BATCH) break;
+    }
   }
   await deleteDoc(listRef(db, list.id));
 }
@@ -163,9 +185,9 @@ export async function duplicateList(db, user, list, newId, newName) {
     createdAt: serverTimestamp(),
     ...touch(user),
   });
-  for (const d of products.docs) {
+  const items = products.docs.map((d) => {
     const p = d.data();
-    batch.set(doc(collection(db, 'shoppingLists', newId, 'products')), {
+    return {
       name: p.name,
       nameLower: p.name.toLowerCase(),
       quantity: p.quantity,
@@ -179,9 +201,9 @@ export async function duplicateList(db, user, list, newId, newName) {
       addedAt: serverTimestamp(),
       sortOrder: p.sortOrder,
       updatedAt: serverTimestamp(),
-    });
-  }
-  return batch.commit();
+    };
+  });
+  return commitItemBatches(db, batch, newId, items);
 }
 
 // ------------------------------------------------------------------ products
