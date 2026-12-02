@@ -122,7 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
       const _Brand(),
       const SizedBox(height: 48),
       GoogleButton(
-        label: s.continueWithGoogle,
+        label: s.signInWithGoogle,
         busy: busy,
         onPressed: () => run(ref.read(authRepositoryProvider).signInWithGoogle),
       ),

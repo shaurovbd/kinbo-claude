@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TextFormField), findsNothing);
     expect(find.byType(TextButton), findsNothing);
-    expect(find.text('Google দিয়ে চালিয়ে যান'), findsOneWidget);
+    expect(find.text('Google দিয়ে সাইন ইন করুন'), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is GoogleGPainter), findsOneWidget);
     await tester.tap(find.byType(GoogleButton));
     await tester.pumpAndSettle();
