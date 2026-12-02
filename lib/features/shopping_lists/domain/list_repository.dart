@@ -14,6 +14,11 @@ abstract interface class ListRepository {
 
   /// Returns the new list's id immediately (generated on the device).
   String createList(String name, AppUser user, {Future<void> Function(Object error)? onError});
+
+  /// A new list with [items] in one write, e.g. from a ready-made list.
+  /// Returns the new list's id immediately, like [createList].
+  String createListWithItems(String name, List<ProductDraft> items, AppUser user,
+      {Future<void> Function(Object error)? onError});
   Future<void> renameList(ShoppingList list, String name, AppUser user);
   Future<void> setArchived(ShoppingList list, bool archived, AppUser user);
   Future<void> deleteList(ShoppingList list);

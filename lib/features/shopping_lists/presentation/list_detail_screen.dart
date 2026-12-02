@@ -241,7 +241,7 @@ class _Suggestions extends ConsumerWidget {
               onPressed: () {
                 fireAndReport(
                   context,
-                  ref.read(listRepositoryProvider).addProduct(list, ProductDraft(name: item.name, categoryId: item.categoryId), user),
+                  ref.read(listRepositoryProvider).addProduct(list, ProductDraft(name: item.name, categoryId: item.categoryId, unit: QuickParser.unitFor(item.name)), user),
                   s.somethingWrong,
                 );
               },

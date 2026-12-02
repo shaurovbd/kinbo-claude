@@ -88,6 +88,43 @@ export function createList(db, user, id, name) {
   return commitThenLog(batch, () => logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list'));
 }
 
+export function createListWithItems(db, user, id, name, items) {
+  const batch = writeBatch(db);
+  batch.set(listRef(db, id), {
+    name,
+    ownerId: user.uid,
+    memberIds: [user.uid],
+    roles: { [user.uid]: 'owner' },
+    memberNames: { [user.uid]: user.name },
+    status: 'active',
+    estimatedTotal: 0,
+    actualTotal: 0,
+    itemCount: items.length,
+    purchasedCount: 0,
+    createdAt: serverTimestamp(),
+    ...touch(user),
+  });
+  const first = Date.now();
+  items.forEach((d, i) => {
+    batch.set(doc(collection(db, 'shoppingLists', id, 'products')), {
+      name: d.name,
+      nameLower: d.name.toLowerCase(),
+      quantity: d.quantity,
+      unit: d.unit,
+      categoryId: d.categoryId,
+      estimatedPrice: null,
+      note: null,
+      isPurchased: false,
+      addedBy: user.uid,
+      addedByName: user.name,
+      addedAt: serverTimestamp(),
+      sortOrder: first + i,
+      updatedAt: serverTimestamp(),
+    });
+  });
+  return commitThenLog(batch, () => logActivity(db, { id, name, memberIds: [user.uid] }, user, 'created_list'));
+}
+
 export const renameList = (db, user, list, name) => updateDoc(listRef(db, list.id), { name, ...touch(user) });
 
 export const setArchived = (db, user, list, archived) =>

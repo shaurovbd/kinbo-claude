@@ -2,6 +2,7 @@
 //   cd test/rules && npm ci && npm test
 // Every write goes through client.js, which mirrors the app's real batches.
 import { after, before, beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
@@ -80,6 +81,25 @@ describe('allowed: lists', () => {
     await assertSucceeds(app.renameList(db(ALICE), ALICE, list, 'সাপ্তাহিক বাজার'));
     await assertSucceeds(app.setArchived(db(ALICE), ALICE, list, true));
     await assertSucceeds(app.setArchived(db(ALICE), ALICE, list, false));
+  });
+
+  test('create a list from a ready-made list, in one write', async () => {
+    const items = [
+      { name: 'চাল', quantity: 10, unit: 'kg', categoryId: 'grocery' },
+      { name: 'ডিম', quantity: 3, unit: 'hali', categoryId: 'dairy_eggs' },
+      { name: 'দুধ', quantity: 2, unit: 'l', categoryId: 'dairy_eggs' },
+    ];
+    await assertSucceeds(app.createListWithItems(db(ALICE), ALICE, 'T1', 'মাসের বাজার', items));
+    const list = (await getDoc(doc(db(ALICE), 'shoppingLists', 'T1'))).data();
+    assert.equal(list.itemCount, 3);
+    const products = await getDocs(collection(db(ALICE), 'shoppingLists', 'T1', 'products'));
+    assert.equal(products.size, 3);
+  });
+
+  test('a ready-made list cannot be created for someone else', async () => {
+    await assertFails(app.createListWithItems(db(BOB), ALICE, 'T2', 'মাসের বাজার', [
+      { name: 'চাল', quantity: 1, unit: 'kg', categoryId: 'grocery' },
+    ]));
   });
 
   test('editor renames and archives', async () => {

@@ -10,6 +10,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../domain/models.dart';
 import 'list_providers.dart';
+import 'new_list_sheet.dart';
 
 /// Card used on Home and My lists.
 class ShoppingListCard extends ConsumerWidget {
@@ -75,18 +76,26 @@ class ShoppingListCard extends ConsumerWidget {
   }
 }
 
-/// Asks for a name and creates a list. Returns the new id, or null.
+/// Offers an empty list or a ready-made one, then creates it. Returns the
+/// new id, or null.
 Future<String?> createListFlow(BuildContext context, WidgetRef ref) async {
   final s = ref.read(stringsProvider);
   final user = ref.read(currentUserProvider);
   if (user == null) return null;
+  final choice = await showNewListSheet(context);
+  if (choice == null || !context.mounted) return null;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  Future<void> failed(Object _) async {
+    messenger?.showSnackBar(SnackBar(content: Text(s.somethingWrong)));
+  }
+
+  if (choice is TemplateChoice) {
+    return ref.read(listRepositoryProvider).createListWithItems(choice.name, choice.items, user, onError: failed);
+  }
   final name = await askText(context,
       title: s.newList, label: s.listName, hint: s.listNameHint, confirmLabel: s.create, cancelLabel: s.cancel);
   if (name == null || !context.mounted) return null;
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  return ref.read(listRepositoryProvider).createList(name, user, onError: (_) async {
-    messenger?.showSnackBar(SnackBar(content: Text(s.somethingWrong)));
-  });
+  return ref.read(listRepositoryProvider).createList(name, user, onError: failed);
 }
 
 /// Bottom sheet with rename / duplicate / archive / delete.
