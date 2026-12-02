@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
 import '../../../core/theme/app_colors.dart';
-import '../domain/app_user.dart';
+import '../domain/app_user.dart' show AuthFailure;
 import 'auth_providers.dart';
-
-final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+import 'google_button.dart';
 
 /// Logo, app name and tagline shown on every auth screen.
 class _Brand extends ConsumerWidget {
@@ -51,7 +49,7 @@ class _LanguageToggle extends ConsumerWidget {
   }
 }
 
-/// Shared scaffold so the three auth screens look the same.
+/// Page frame of the sign-in screen.
 class _AuthScaffold extends StatelessWidget {
   const _AuthScaffold({required this.children, this.showBack = false});
 
@@ -106,6 +104,7 @@ mixin _Submitting<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         );
 }
 
+/// Sign-in: Google only.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -114,207 +113,19 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> with _Submitting {
-  final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = ref.s;
-    final repo = ref.read(authRepositoryProvider);
     return _AuthScaffold(children: [
       const _LanguageToggle(),
-      const SizedBox(height: 32),
+      const SizedBox(height: 48),
       const _Brand(),
-      const SizedBox(height: 36),
-      Form(
-        key: _form,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(labelText: s.email),
-            validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : s.invalidEmail,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _password,
-            obscureText: true,
-            autofillHints: const [AutofillHints.password],
-            decoration: InputDecoration(labelText: s.password),
-            validator: (v) => (v ?? '').length >= 6 ? null : s.shortPassword,
-          ),
-        ]),
+      const SizedBox(height: 48),
+      GoogleButton(
+        label: s.signInWithGoogle,
+        busy: busy,
+        onPressed: () => run(ref.read(authRepositoryProvider).signInWithGoogle),
       ),
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton(onPressed: () => context.push('/forgot-password'), child: Text(s.forgotPassword)),
-      ),
-      FilledButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (!_form.currentState!.validate()) return;
-                run(() => repo.signInWithEmail(_email.text, _password.text));
-              },
-        child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.login),
-      ),
-      errorText(context),
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        child: Row(children: [
-          const Expanded(child: Divider()),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(s.or)),
-          const Expanded(child: Divider()),
-        ]),
-      ),
-      OutlinedButton(
-        onPressed: busy ? null : () => run(repo.signInWithGoogle),
-        child: Text(s.continueWithGoogle),
-      ),
-      const SizedBox(height: 24),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(s.noAccount),
-        TextButton(onPressed: () => context.push('/register'), child: Text(s.register)),
-      ]),
-    ]);
-  }
-}
-
-class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
-
-  @override
-  ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
-}
-
-class _RegisterScreenState extends ConsumerState<RegisterScreen> with _Submitting {
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ref.s;
-    return _AuthScaffold(showBack: true, children: [
-      const _Brand(),
-      const SizedBox(height: 32),
-      Form(
-        key: _form,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextFormField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            autofillHints: const [AutofillHints.name],
-            decoration: InputDecoration(labelText: s.name),
-            validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : s.nameRequired,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(labelText: s.email),
-            validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : s.invalidEmail,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _password,
-            obscureText: true,
-            autofillHints: const [AutofillHints.newPassword],
-            decoration: InputDecoration(labelText: s.password),
-            validator: (v) => (v ?? '').length >= 6 ? null : s.shortPassword,
-          ),
-        ]),
-      ),
-      const SizedBox(height: 20),
-      FilledButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (!_form.currentState!.validate()) return;
-                run(() => ref.read(authRepositoryProvider).registerWithEmail(_name.text, _email.text, _password.text));
-              },
-        child: busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(s.createAccount),
-      ),
-      errorText(context),
-      const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(s.haveAccount),
-        TextButton(onPressed: () => context.pop(), child: Text(s.login)),
-      ]),
-    ]);
-  }
-}
-
-class ForgotPasswordScreen extends ConsumerStatefulWidget {
-  const ForgotPasswordScreen({super.key});
-
-  @override
-  ConsumerState<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
-}
-
-class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> with _Submitting {
-  final _form = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  bool _sent = false;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = ref.s;
-    return _AuthScaffold(showBack: true, children: [
-      Text(s.resetPassword, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 24),
-      Form(
-        key: _form,
-        child: TextFormField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          decoration: InputDecoration(labelText: s.email),
-          validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : s.invalidEmail,
-        ),
-      ),
-      const SizedBox(height: 20),
-      FilledButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (!_form.currentState!.validate()) return;
-                run(() async {
-                  await ref.read(authRepositoryProvider).sendPasswordReset(_email.text);
-                  if (mounted) setState(() => _sent = true);
-                });
-              },
-        child: Text(s.sendResetLink),
-      ),
-      if (_sent)
-        Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: Text(s.resetSent, textAlign: TextAlign.center),
-        ),
       errorText(context),
     ]);
   }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: system splash with the same blue and bag. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@color/kinbo_splash</item>
+        <item name="android:windowSplashScreenBackground">@color/kinbo_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/kinbo_splash_icon</item>
+    </style>
+</resources>

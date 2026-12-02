@@ -17,6 +17,9 @@ class AppStrings {
   // General
   String get appName => 'Kinbo';
   String get tagline => t('সবাই মিলে বাজার, এক লিস্টে', 'Shop together, one list');
+  String get splashTagline => t('সবাই মিলে বাজার, এক লিস্টে', 'Shop Together. Live Better.');
+  String get splashLoading => t('আপনার বাজার প্রস্তুত হচ্ছে…', 'Loading your smart shopping…');
+  String get splashFailed => t('অ্যাপ চালু করা যায়নি।', 'Kinbo could not start.');
   String get cancel => t('বাতিল', 'Cancel');
   String get save => t('সংরক্ষণ', 'Save');
   String get delete => t('মুছুন', 'Delete');
@@ -43,7 +46,8 @@ class AppStrings {
   String get sendResetLink => t('রিসেট লিংক পাঠান', 'Send reset link');
   String get resetSent => t('ইমেইলে রিসেট লিংক পাঠানো হয়েছে।', 'Reset link sent to your email.');
   String get or => t('অথবা', 'or');
-  String get continueWithGoogle => t('Google দিয়ে চালিয়ে যান', 'Continue with Google');
+  String get signInWithGoogle => t('Google দিয়ে সাইন ইন করুন', 'Sign in with Google');
+  String googleFailed(String code) => t('Google দিয়ে লগইন হয়নি ($code)।', 'Google sign-in failed ($code).');
   String get noAccount => t('অ্যাকাউন্ট নেই?', "Don't have an account?");
   String get haveAccount => t('অ্যাকাউন্ট আছে?', 'Already have an account?');
   String get invalidEmail => t('সঠিক ইমেইল দিন', 'Enter a valid email');
@@ -61,6 +65,7 @@ class AppStrings {
         'requires-recent-login' =>
           t('নিরাপত্তার জন্য আবার লগইন করে চেষ্টা করুন।', 'For security, log in again and retry.'),
         'web-context-canceled' || 'canceled' => t('লগইন বাতিল হয়েছে।', 'Sign-in was cancelled.'),
+        _ when code.startsWith('google-') => googleFailed(code.substring('google-'.length)),
         _ => somethingWrong,
       };
 
@@ -78,6 +83,18 @@ class AppStrings {
   String get quickAddHint => t('যেমন: ২ কেজি চাল', 'e.g. 2 kg rice');
   String get quickAddNoList => t('আগে একটা লিস্ট বানান', 'Create a list first');
   String addedTo(String list) => t('"$list"-এ যোগ হয়েছে', 'Added to "$list"');
+
+  String get homeLists => t('চলমান লিস্ট', 'Current lists');
+  String get spendingNews => t('খরচের খবর', 'Spending');
+  String get thisWeek => t('এই সপ্তাহে', 'This week');
+  String boughtOf(String done, String total) => t('$done/$total কেনা', '$done/$total bought');
+  String get budget => t('বাজেট', 'Budget');
+  String get left => t('বাকি', 'Left');
+
+  /// Saturday first, as weeks run in Bangladesh.
+  List<String> get weekDays => bn
+      ? const ['শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র']
+      : const ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
   // Lists
   String get newList => t('নতুন লিস্ট', 'New list');
@@ -137,6 +154,14 @@ class AppStrings {
   String get voiceExample => t('যেমন: "দুই কেজি চাল আর এক হালি ডিম"', 'e.g. "2 kg rice and a dozen eggs"');
   String get voiceUnavailable => t('এই ফোনে ভয়েস চালু করা যায়নি। মাইক্রোফোনের অনুমতি দিন বা Google অ্যাপ আপডেট করুন।',
       'Voice input is not available. Allow the microphone or update the Google app.');
+  String get voiceNothingHeard => t('কিছু শুনতে পাইনি — মাইকে চাপ দিয়ে আবার বলুন', 'Heard nothing — tap the mic and try again');
+  String get voiceNoPermission => t('মাইক্রোফোনের অনুমতি নেই। Settings › Apps › Kinbo › Permissions-এ Microphone চালু করুন।',
+      'No microphone permission. Turn on Microphone in Settings › Apps › Kinbo › Permissions.');
+  String get voiceNetwork => t('ইন্টারনেট লাগবে, সংযোগ দেখে আবার চেষ্টা করুন', 'Needs internet; check the connection and try again');
+  String get voiceNoLanguage => t('এই ফোনের ভয়েস সার্ভিসে বাংলা নেই। Google অ্যাপে বাংলা (বাংলাদেশ) যোগ করুন।',
+      'This phone\'s speech service has no Bangla. Add Bangla in the Google app.');
+  String get voiceKeyboardTip => t('বিকল্প: লেখার বক্সে কিবোর্ডের মাইক 🎤 চেপেও বলতে পারেন',
+      'Tip: you can also use the keyboard\'s mic 🎤 in the text box');
   String get voiceError => t('শুনতে সমস্যা হয়েছে, আবার চেষ্টা করুন', 'Could not hear that, try again');
   String addItems(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
   String addedCount(String n, String list) => t('$n-টি পণ্য "$list"-এ যোগ হয়েছে', '$n items added to "$list"');

@@ -1,31 +1,24 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'core/l10n/locale_controller.dart';
+import 'features/splash/data/app_bootstrap.dart';
+import 'features/splash/presentation/splash_gate.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+void main() {
+  // Keep the native splash until the Flutter one has its artwork, so the
+  // hand-over shows no empty frame.
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  binding.deferFirstFrame();
 
-  // On Android, Firebase reads its settings from google-services.json, which
-  // CI places into the build from a GitHub secret (never committed).
-  await Firebase.initializeApp();
-
-  // Offline first: keep everything the user has seen, queue writes offline.
-  FirebaseFirestore.instance.settings = const Settings(
-    persistenceEnabled: true,
-    cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
-  );
-
-  await initializeDateFormatting();
-  final prefs = await SharedPreferences.getInstance();
-
-  runApp(ProviderScope(
-    overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    child: const KinboApp(),
+  runApp(SplashGate(
+    bootstrap: bootstrapKinbo,
+    language: savedLanguage,
+    onReadyToPaint: binding.allowFirstFrame,
+    builder: (prefs) => ProviderScope(
+      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      child: const KinboApp(),
+    ),
   ));
 }

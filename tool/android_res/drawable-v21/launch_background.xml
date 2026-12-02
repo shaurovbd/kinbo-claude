@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the bag in the middle of the brand blue. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/kinbo_splash" />
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/kinbo_splash_bag" />
+    </item>
+</layer-list>
