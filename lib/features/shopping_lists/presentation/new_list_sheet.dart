@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../domain/list_templates.dart';
 import '../domain/models.dart';
 import '../domain/recipes.dart';
+import 'item_icon.dart';
 
 /// What the person chose in the "new list" sheet.
 sealed class NewListChoice {
@@ -255,6 +256,7 @@ class _ItemsPreviewState extends ConsumerState<_ItemsPreview> {
                 CheckboxListTile(
                   value: _picked[i],
                   onChanged: (v) => setState(() => _picked[i] = v ?? false),
+                  secondary: ItemIcon(name: item.name, categoryId: item.categoryId, size: 36),
                   title: Text(item.name),
                   subtitle: Text(
                     '${formatQuantity(item.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(item.unit, s.bn)}'

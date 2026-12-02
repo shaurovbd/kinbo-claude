@@ -19,6 +19,7 @@ import '../../barcode_scanner/data/catalog_repository.dart';
 import '../../barcode_scanner/presentation/scan_screen.dart';
 import '../../quick_input/presentation/voice_input_sheet.dart';
 import 'list_providers.dart';
+import 'item_icon.dart';
 import 'list_widgets.dart';
 import 'name_suggestions.dart';
 import 'new_list_sheet.dart';
@@ -367,6 +368,8 @@ class _ProductRow extends ConsumerWidget {
                   color: p.isPurchased ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
+              ItemIcon(name: p.name, categoryId: p.categoryId, size: 36, faded: p.isPurchased),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
