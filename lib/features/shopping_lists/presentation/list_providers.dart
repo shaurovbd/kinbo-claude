@@ -2,11 +2,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../firebase/firebase_providers.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../../core/l10n/locale_controller.dart';
 import '../data/firestore_list_repository.dart';
+import '../data/item_memory_repository.dart';
+import '../domain/item_memory.dart';
+import '../domain/quick_parser.dart';
 import '../domain/list_repository.dart';
 import '../domain/models.dart';
 
-final listRepositoryProvider = Provider<ListRepository>((ref) => FirestoreListRepository(ref.watch(firestoreProvider)));
+final listRepositoryProvider = Provider<ListRepository>((ref) => FirestoreListRepository(
+      ref.watch(firestoreProvider),
+      rememberItems: ref.watch(settingsProvider.select((s) => s.smartSuggestions)),
+    ));
+
+/// What this person's items were last time (amount, unit, price), by
+/// [ItemMemory.key]. Empty while smart suggestions are off.
+final itemMemoryProvider = StreamProvider<Map<String, RememberedItem>>((ref) {
+  final user = ref.watch(currentUserProvider);
+  if (user == null || !ref.watch(settingsProvider.select((s) => s.smartSuggestions))) {
+    return Stream.value(const {});
+  }
+  return ItemMemoryRepository(ref.watch(firestoreProvider)).watch(user.uid);
+});
+
+/// Fills in a remembered amount, unit, category and price for typed text.
+List<ProductDraft> rememberedDrafts(WidgetRef ref, String text) {
+  final memory = ref.read(itemMemoryProvider).valueOrNull ?? const <String, RememberedItem>{};
+  return [
+    for (final p in QuickParser.parseManyDetailed(text))
+      ItemMemory.apply(p.draft, memory, hadQuantity: p.hadQuantity, hadUnit: p.hadUnit),
+  ];
+}
+
+/// The same for drafts that came from voice or a suggestion chip.
+ProductDraft rememberedDraft(WidgetRef ref, ProductDraft draft) =>
+    ItemMemory.applyLoose(draft, ref.read(itemMemoryProvider).valueOrNull ?? const <String, RememberedItem>{});
 
 /// All lists the user belongs to, newest activity first.
 final myListsProvider = StreamProvider<List<ShoppingList>>((ref) {

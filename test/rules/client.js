@@ -24,6 +24,11 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 
+// users/{uid}/itemMemory/{key}: what the app remembers about an item. The app's
+// key is SuggestionEngine.normalize; a simpler one is enough for the rules.
+const memoryRef = (db, uid, name) =>
+  doc(db, 'users', uid, 'itemMemory', encodeURIComponent(name.trim().toLowerCase().replace(/\s+/g, ' ')));
+
 export const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 
 const listRef = (db, id) => doc(db, 'shoppingLists', id);
@@ -230,6 +235,18 @@ export function addProduct(db, user, list, productId, draft) {
     estimatedTotal: increment(draft.estimatedPrice ?? 0),
     ...touch(user),
   });
+  batch.set(
+    memoryRef(db, user.uid, draft.name),
+    {
+      name: draft.name,
+      quantity: draft.quantity ?? 1,
+      unit: draft.unit ?? 'pcs',
+      categoryId: draft.categoryId ?? 'other',
+      uses: increment(1),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
   return commitThenLog(batch, () => logActivity(db, list, user, 'added', draft.name));
 }
 
@@ -305,6 +322,13 @@ export function buy(db, user, list, product) {
     { totalSpent: increment(price), byCategory: { [product.categoryId]: increment(price) }, purchaseCount: increment(1) },
     { merge: true },
   );
+  if (price > 0) {
+    batch.set(
+      memoryRef(db, user.uid, product.name),
+      { name: product.name, lastPrice: price, priceQuantity: product.quantity ?? 1, priceUnit: product.unit ?? 'pcs', updatedAt: serverTimestamp() },
+      { merge: true },
+    );
+  }
   return commitThenLog(batch, () => logActivity(db, list, user, 'bought', product.name));
 }
 

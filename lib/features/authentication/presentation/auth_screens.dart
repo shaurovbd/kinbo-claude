@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/home_colors.dart';
 import '../domain/app_user.dart' show AuthFailure;
 import 'auth_providers.dart';
 import 'google_button.dart';
@@ -17,16 +17,22 @@ class _Brand extends ConsumerWidget {
     final s = ref.s;
     return Column(
       children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(color: AppColors.brand, borderRadius: BorderRadius.circular(22)),
-          child: const Icon(Icons.shopping_cart_outlined, size: 38, color: AppColors.onBrand),
+        // The same bag and wordmark as the splash screen and home page.
+        Image.asset('assets/splash/bag.webp', width: 132, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+        const SizedBox(height: 16),
+        Image.asset(
+          'assets/splash/wordmark.webp',
+          height: 44,
+          color: HomeColors.of(context).wordmark,
+          filterQuality: FilterQuality.medium,
+          semanticLabel: 'Kinbo',
         ),
-        const SizedBox(height: 12),
-        const Text('Kinbo', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.onBrand)),
-        const SizedBox(height: 4),
-        Text(s.tagline, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        Text(
+          s.splashTagline,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: HomeColors.of(context).inkSoft, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }
@@ -51,16 +57,14 @@ class _LanguageToggle extends ConsumerWidget {
 
 /// Page frame of the sign-in screen.
 class _AuthScaffold extends StatelessWidget {
-  const _AuthScaffold({required this.children, this.showBack = false});
+  const _AuthScaffold({required this.children});
 
   final List<Widget> children;
-  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: showBack ? AppBar(backgroundColor: Colors.transparent) : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

@@ -27,6 +27,9 @@ abstract interface class ListRepository {
   Future<String> duplicateList(ShoppingList list, String newName, AppUser user);
 
   Future<void> addProduct(ShoppingList list, ProductDraft draft, AppUser user);
+
+  /// Several items at once (e.g. a recipe's ingredients), in batches.
+  Future<void> addProducts(ShoppingList list, List<ProductDraft> drafts, AppUser user);
   Future<void> updateProduct(ShoppingList list, Product product, ProductDraft draft, AppUser user, {num? actualPrice});
   Future<void> setPurchased(ShoppingList list, Product product, bool purchased, AppUser user);
   Future<void> removeProduct(ShoppingList list, Product product, AppUser user);

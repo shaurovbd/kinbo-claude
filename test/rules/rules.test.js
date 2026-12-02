@@ -113,6 +113,15 @@ describe('allowed: lists', () => {
     assert.equal((await getDoc(doc(db(ALICE), 'shoppingLists', 'T5'))).exists(), true);
   });
 
+  test('adding and buying remember the item for the person only', async () => {
+    const list = await listWithItem(120);
+    const mine = await getDoc(doc(db(ALICE), 'users', 'alice', 'itemMemory', encodeURIComponent('চাল')));
+    assert.equal(mine.exists(), true);
+    await assertFails(getDoc(doc(db(BOB), 'users', 'alice', 'itemMemory', encodeURIComponent('চাল'))));
+    await assertFails(setDoc(doc(db(BOB), 'users', 'alice', 'itemMemory', 'x'), { name: 'x' }));
+    assert.ok(list);
+  });
+
   test('a ready-made list cannot be created for someone else', async () => {
     await assertFails(app.createListWithItems(db(BOB), ALICE, 'T2', 'মাসের বাজার', [
       { name: 'চাল', quantity: 1, unit: 'kg', categoryId: 'grocery' },

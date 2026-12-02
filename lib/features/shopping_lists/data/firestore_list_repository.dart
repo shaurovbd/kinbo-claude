@@ -4,13 +4,18 @@ import '../../../core/utils/formatters.dart';
 import '../../../firebase/firebase_providers.dart';
 import '../../authentication/domain/app_user.dart';
 import '../domain/list_repository.dart';
+import '../domain/item_memory.dart';
 import '../domain/models.dart';
+import 'item_memory_repository.dart';
 
 /// Firestore implementation for the Spark plan: every multi-document change
 /// goes out as one WriteBatch (all or nothing), and the security rules check
 /// who may write what. See "সার্ভার ছাড়া লেখা" in the Phase 1 document.
 class FirestoreListRepository implements ListRepository {
-  FirestoreListRepository(this._db);
+  FirestoreListRepository(this._db, {this.rememberItems = true});
+
+  /// Off when the person turned smart suggestions off: nothing is learned.
+  final bool rememberItems;
 
   final FirebaseFirestore _db;
 
@@ -98,6 +103,41 @@ class FirestoreListRepository implements ListRepository {
     return batches;
   }
 
+  /// Remembers how much of [draft] was added, in the same batch.
+  void _rememberAdded(WriteBatch batch, AppUser user, ProductDraft draft) {
+    final key = rememberItems ? ItemMemory.key(draft.name) : null;
+    if (key == null) return;
+    batch.set(
+      ItemMemoryRepository.ref(_db, user.uid, key),
+      {
+        'name': _clip(draft.name.trim(), 100),
+        'quantity': draft.quantity,
+        'unit': draft.unit,
+        'categoryId': draft.categoryId,
+        'uses': FieldValue.increment(1),
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
+  /// Remembers what was paid, in the same batch.
+  void _rememberPrice(WriteBatch batch, AppUser user, String name, num price, num quantity, String unit) {
+    final key = rememberItems && price > 0 ? ItemMemory.key(name) : null;
+    if (key == null) return;
+    batch.set(
+      ItemMemoryRepository.ref(_db, user.uid, key),
+      {
+        'name': _clip(name.trim(), 100),
+        'lastPrice': price,
+        'priceQuantity': quantity,
+        'priceUnit': unit,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+  }
+
   static String _clip(String v, int max) => v.length <= max ? v : v.substring(0, max);
 
   /// Commits [batch], then logs the activity separately.
@@ -160,7 +200,7 @@ class FirestoreListRepository implements ListRepository {
     // A batch holds at most 500 writes; templates are far smaller.
     final shown = items.take(480).toList();
     final ref = _lists.doc();
-    final estimated = shown.fold<num>(0, (sum, d) => sum + (d.estimatedPrice ?? 0));
+    final estimated = shown.fold<num>(0, (total, d) => total + (d.estimatedPrice ?? 0));
     final batch = _db.batch();
     batch.set(ref, {
       'name': name.trim(),
@@ -321,7 +361,45 @@ class FirestoreListRepository implements ListRepository {
       'estimatedTotal': FieldValue.increment(draft.estimatedPrice ?? 0),
       ..._touch(user),
     });
+    _rememberAdded(batch, user, draft);
     return _commitThenLog(batch, () => _logActivity(list, user, 'added', productName: draft.name.trim()));
+  }
+
+  @override
+  Future<void> addProducts(ShoppingList list, List<ProductDraft> drafts, AppUser user) async {
+    if (drafts.isEmpty) return;
+    // Each batch also updates the list's counters for its own items.
+    final first = DateTime.now().millisecondsSinceEpoch;
+    final commits = <Future<void>>[];
+    for (var start = 0; start < drafts.length; start += _itemsPerBatch) {
+      final chunk = drafts.skip(start).take(_itemsPerBatch).toList();
+      final batch = _db.batch();
+      for (final (i, d) in chunk.indexed) {
+        batch.set(_products(list.id).doc(), {
+          'name': d.name.trim(),
+          'nameLower': d.name.trim().toLowerCase(),
+          'quantity': d.quantity,
+          'unit': d.unit,
+          'categoryId': d.categoryId,
+          'estimatedPrice': d.estimatedPrice,
+          'note': d.note,
+          'isPurchased': false,
+          'addedBy': user.uid,
+          'addedByName': user.displayName,
+          'addedAt': FieldValue.serverTimestamp(),
+          'sortOrder': first + start + i,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      batch.update(_list(list.id), {
+        'itemCount': FieldValue.increment(chunk.length),
+        'estimatedTotal': FieldValue.increment(chunk.fold<num>(0, (total, d) => total + (d.estimatedPrice ?? 0))),
+        ..._touch(user),
+      });
+      commits.add(batch.commit());
+    }
+    await Future.wait(commits);
+    _logActivity(list, user, 'added', productName: drafts.length == 1 ? drafts.single.name.trim() : '${drafts.first.name.trim()} +${drafts.length - 1}');
   }
 
   @override
@@ -377,6 +455,7 @@ class FirestoreListRepository implements ListRepository {
           {'totalSpent': FieldValue.increment(newPrice - oldPrice), 'byCategory': byCategory},
           SetOptions(merge: true),
         );
+        _rememberPrice(batch, user, draft.name, newPrice, draft.quantity, draft.unit);
       }
     }
     batch.update(_list(list.id), listChanges);
@@ -429,6 +508,7 @@ class FirestoreListRepository implements ListRepository {
         },
         SetOptions(merge: true),
       );
+      _rememberPrice(batch, user, product.name, price, product.quantity, product.unit);
     } else {
       // Undo is only allowed for the buyer (the UI enforces it; rules too),
       // because the expense record and monthly stats belong to the buyer.
