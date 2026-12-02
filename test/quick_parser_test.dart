@@ -126,5 +126,50 @@ void main() {
     expect(items, hasLength(1));
     expect(items.single.name, 'চাল');
   });
-}
 
+  group('usual unit when none is typed', () {
+    String unit(String text) => QuickParser.parse(text).unit;
+
+    test('by weight, volume, count and packet', () {
+      expect(unit('চাল'), 'kg');
+      expect(unit('আলু'), 'kg');
+      expect(unit('দুধ'), 'l');
+      expect(unit('সয়াবিন তেল'), 'l');
+      expect(unit('ডিম'), 'hali');
+      expect(unit('কলা'), 'dozen');
+      expect(unit('পাউরুটি'), 'pack');
+      expect(unit('জিরা'), 'g');
+      expect(unit('rice'), 'kg');
+      expect(unit('eggs'), 'hali');
+      expect(unit('milk'), 'l');
+    });
+
+    test('powders are grams, even of something sold by the kilo', () {
+      expect(unit('মরিচ গুঁড়া'), 'g');
+      expect(unit('হলুদ গুঁড়া'), 'g');
+      expect(unit('কাঁচা মরিচ'), 'kg');
+    });
+
+    test('with endings and in longer names', () {
+      expect(unit('চালের'), 'kg');
+      expect(unit('মিনিকেট চাল'), 'kg');
+      expect(unit('সয়াবিন তেলের বোতল'), 'pcs');
+    });
+
+    test('a number without a unit counts pieces for hali and dozen items', () {
+      final eggs = QuickParser.parse('৫ ডিম');
+      expect(eggs.quantity, 5);
+      expect(eggs.unit, 'pcs');
+      final rice = QuickParser.parse('২ চাল');
+      expect(rice.unit, 'kg');
+    });
+
+    test('a typed unit always wins, and unknown items stay pieces', () {
+      expect(unit('১ ডজন ডিম'), 'dozen');
+      expect(unit('৫০০ গ্রাম চাল'), 'g');
+      expect(unit('ব্যাটারি'), 'pcs');
+      expect(unit('চা'), 'pack');
+      expect(unit('চাদর'), 'pcs');
+    });
+  });
+}

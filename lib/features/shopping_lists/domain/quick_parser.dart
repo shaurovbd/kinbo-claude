@@ -36,6 +36,38 @@ abstract final class QuickParser {
     'ডিটারজেন্ট': 'household', 'টিস্যু': 'household', 'detergent': 'household', 'tissue': 'household',
   };
 
+  /// How each item is usually bought in Bangladesh, used when no unit was
+  /// typed: চাল → kg, দুধ → litre, ডিম → hali. Units missing here stay pcs.
+  static const _unitHints = <String, String>{
+    // kg
+    'চাল': 'kg', 'ডাল': 'kg', 'আটা': 'kg', 'ময়দা': 'kg', 'চিনি': 'kg', 'লবণ': 'kg', 'সুজি': 'kg', 'বেসন': 'kg',
+    'ছোলা': 'kg', 'মুড়ি': 'kg', 'চিড়া': 'kg', 'খেজুর': 'kg', 'গুড়': 'kg',
+    'আলু': 'kg', 'পেঁয়াজ': 'kg', 'রসুন': 'kg', 'আদা': 'kg', 'টমেটো': 'kg', 'বেগুন': 'kg', 'শসা': 'kg', 'গাজর': 'kg',
+    'পটল': 'kg', 'ঢেঁড়স': 'kg', 'করলা': 'kg', 'মরিচ': 'kg', 'সবজি': 'kg',
+    'মাছ': 'kg', 'চিংড়ি': 'kg', 'মুরগি': 'kg', 'মাংস': 'kg', 'গরু': 'kg', 'খাসি': 'kg', 'দই': 'kg', 'আপেল': 'kg',
+    'আঙ্গুর': 'kg', 'মাল্টা': 'kg', 'আম': 'kg', 'পেয়ারা': 'kg', 'ডালিম': 'kg', 'বেদানা': 'kg',
+    'rice': 'kg', 'lentil': 'kg', 'dal': 'kg', 'flour': 'kg', 'sugar': 'kg', 'salt': 'kg', 'potato': 'kg', 'onion': 'kg',
+    'garlic': 'kg', 'ginger': 'kg', 'tomato': 'kg', 'chicken': 'kg', 'beef': 'kg', 'mutton': 'kg', 'fish': 'kg',
+    'apple': 'kg', 'mango': 'kg', 'grape': 'kg',
+    // litre
+    'দুধ': 'l', 'তেল': 'l', 'পানি': 'l', 'কোক': 'l', 'milk': 'l', 'oil': 'l', 'water': 'l',
+    // gram: spices and powders are bought in small amounts
+    'হলুদ': 'g', 'জিরা': 'g', 'ধনিয়া': 'g', 'এলাচ': 'g', 'দারুচিনি': 'g', 'লবঙ্গ': 'g', 'মসলা': 'g', 'গুঁড়া': 'g',
+    'গুড়া': 'g', 'ঘি': 'g', 'turmeric': 'g', 'cumin': 'g', 'spice': 'g', 'powder': 'g', 'ghee': 'g',
+    // hali / dozen
+    'ডিম': 'hali', 'লেবু': 'hali', 'egg': 'hali', 'lemon': 'hali', 'কলা': 'dozen', 'banana': 'dozen',
+    // packet
+    'পাউরুটি': 'pack', 'বিস্কুট': 'pack', 'নুডলস': 'pack', 'সেমাই': 'pack', 'চানাচুর': 'pack', 'চা': 'pack',
+    'ডিটারজেন্ট': 'pack', 'টিস্যু': 'pack', 'bread': 'pack', 'biscuit': 'pack', 'noodles': 'pack', 'tea': 'pack',
+    'detergent': 'pack', 'tissue': 'pack',
+    // pieces, so a longer name like "সয়াবিন তেলের বোতল" or "ডিমের ট্রে" stays countable
+    'বোতল': 'pcs', 'ট্রে': 'pcs', 'বক্স': 'pcs', 'bottle': 'pcs', 'tray': 'pcs', 'box': 'pcs',
+  };
+
+  /// Units that mean a fixed count (4 or 12). "৫ ডিম" is five eggs, not five
+  /// hali, so these apply only when no number was typed either.
+  static const _countUnits = {'hali', 'dozen'};
+
   /// Endings Bangla adds to a noun: চালের, ডিমগুলো, মাছটা, আলুর, তেলে...
   static const _bnSuffixes = [
     'র', 'ের', 'এর', 'য়ের', 'টা', 'টি', 'টুকু', 'গুলো', 'গুলি', 'গুলা', 'সহ', 'ে', 'তে', 'দের', 'কে', 'ও',
@@ -44,21 +76,37 @@ abstract final class QuickParser {
   static final _numbers = {for (final e in _numberWords.entries) normalizeBangla(e.key): e.value};
   static final _units = {for (final e in _unitWords.entries) normalizeBangla(e.key): e.value};
   static final _hints = {for (final e in _categoryHints.entries) normalizeBangla(e.key): e.value};
+  static final _unitsByItem = {for (final e in _unitHints.entries) normalizeBangla(e.key): e.value};
   static final _suffixes = _bnSuffixes.map(normalizeBangla).toList();
 
   /// Matches whole words, so "ডালিম" is not "ডাল", "eggplant" is not "egg"
   /// and "toilet paper" is not "oil". A Bangla word may carry an ending
   /// (চালের → চাল); an English one may be plural (eggs → egg).
-  static String guessCategory(String name) {
-    final words = normalizeBangla(name.toLowerCase())
-        .split(RegExp(r'[\s,.;:!?()/\-।]+'))
-        .where((w) => w.isNotEmpty);
+  static String guessCategory(String name) => _match(name, _hints) ?? 'other';
+
+  /// The usual unit for [name], or pcs. With [quantityGiven], hali and dozen
+  /// give way to pcs ("৫ ডিম" = 5 eggs).
+  static String unitFor(String name, {bool quantityGiven = false}) {
+    // "মরিচ গুঁড়া" is a powder, not fresh chillies: the word that decides the
+    // unit is the last one that has one.
+    final words = _words(name).toList().reversed.join(' ');
+    final unit = _match(words, _unitsByItem) ?? 'pcs';
+    return quantityGiven && _countUnits.contains(unit) ? 'pcs' : unit;
+  }
+
+  static Iterable<String> _words(String text) => normalizeBangla(text.toLowerCase())
+      .split(RegExp(r'[\s,.;:!?()/\-।]+'))
+      .where((w) => w.isNotEmpty);
+
+  /// Whole-word lookup; see [guessCategory].
+  static String? _match(String name, Map<String, String> hints) {
+    final words = _words(name);
     for (final word in words) {
-      final direct = _hints[word];
+      final direct = hints[word];
       if (direct != null) return direct;
     }
     for (final word in words) {
-      for (final e in _hints.entries) {
+      for (final e in hints.entries) {
         final key = e.key;
         if (word.length <= key.length || !word.startsWith(key)) continue;
         final rest = word.substring(key.length);
@@ -66,7 +114,7 @@ abstract final class QuickParser {
         if (isBangla ? _suffixes.contains(rest) : (rest == 's' || rest == 'es')) return e.value;
       }
     }
-    return 'other';
+    return null;
   }
 
   static ProductDraft parse(String input) {
@@ -98,7 +146,7 @@ abstract final class QuickParser {
     return ProductDraft(
       name: name.isEmpty ? input.trim() : name,
       quantity: quantity ?? 1,
-      unit: unit ?? 'pcs',
+      unit: unit ?? unitFor(name, quantityGiven: quantity != null),
       categoryId: guessCategory(name),
     );
   }

@@ -98,6 +98,10 @@ class AppStrings {
 
   // Lists
   String get newList => t('নতুন লিস্ট', 'New list');
+  String get emptyList => t('খালি লিস্ট', 'Empty list');
+  String get readyMadeLists => t('তৈরি লিস্ট', 'Ready-made lists');
+  String itemCount(String n) => t('$n-টি পণ্য', '$n items');
+  String createWithItems(String n) => t('লিস্ট তৈরি করুন ($n-টি পণ্য)', 'Create list ($n items)');
   String get listName => t('লিস্টের নাম', 'List name');
   String get listNameHint => t('যেমন: সাপ্তাহিক বাজার', 'e.g. Weekly groceries');
   String get create => t('তৈরি করুন', 'Create');

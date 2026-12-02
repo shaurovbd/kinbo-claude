@@ -133,6 +133,70 @@ class FirestoreListRepository implements ListRepository {
   }
 
   @override
+  String createListWithItems(String name, List<ProductDraft> items, AppUser user,
+      {Future<void> Function(Object error)? onError}) {
+    // A batch holds at most 500 writes; templates are far smaller.
+    final shown = items.take(480).toList();
+    final ref = _lists.doc();
+    final estimated = shown.fold<num>(0, (sum, d) => sum + (d.estimatedPrice ?? 0));
+    final batch = _db.batch();
+    batch.set(ref, {
+      'name': name.trim(),
+      'ownerId': user.uid,
+      'memberIds': [user.uid],
+      'roles': {user.uid: 'owner'},
+      'memberNames': {user.uid: user.displayName},
+      'status': 'active',
+      'estimatedTotal': estimated,
+      'actualTotal': 0,
+      'itemCount': shown.length,
+      'purchasedCount': 0,
+      'createdAt': FieldValue.serverTimestamp(),
+      ..._touch(user),
+    });
+    // Keeps the template's order: sortOrder grows by one per item.
+    final first = DateTime.now().millisecondsSinceEpoch;
+    for (final (i, d) in shown.indexed) {
+      batch.set(ref.collection(Paths.products).doc(), {
+        'name': d.name.trim(),
+        'nameLower': d.name.trim().toLowerCase(),
+        'quantity': d.quantity,
+        'unit': d.unit,
+        'categoryId': d.categoryId,
+        'estimatedPrice': d.estimatedPrice,
+        'note': d.note,
+        'isPurchased': false,
+        'addedBy': user.uid,
+        'addedByName': user.displayName,
+        'addedAt': FieldValue.serverTimestamp(),
+        'sortOrder': first + i,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+    batch.commit().catchError((Object e) async {
+      await onError?.call(e);
+    });
+    _logActivity(
+      ShoppingList(
+        id: ref.id,
+        name: name.trim(),
+        ownerId: user.uid,
+        memberIds: [user.uid],
+        roles: {user.uid: ListRole.owner},
+        memberNames: {user.uid: user.displayName},
+        archived: false,
+        estimatedTotal: estimated,
+        actualTotal: 0,
+        itemCount: shown.length,
+        purchasedCount: 0,
+      ),
+      user,
+      'created_list',
+    );
+    return ref.id;
+  }
+
+  @override
   Future<void> renameList(ShoppingList list, String name, AppUser user) =>
       _list(list.id).update({'name': name.trim(), ..._touch(user)});
 
