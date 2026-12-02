@@ -149,6 +149,7 @@ class _Header extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.s;
     final user = ref.watch(currentUserProvider);
+    ref.watch(photoSyncProvider);
     final lang = ref.watch(settingsProvider).languageCode;
     final bn = ref.watch(bnDigitsProvider);
     final c = HomeColors.of(context);
@@ -156,6 +157,7 @@ class _Header extends ConsumerWidget {
     final now = DateTime.now();
     final date = DateFormat('EEEE, d MMMM', lang).format(now);
     final name = user?.displayName ?? '';
+    final shortName = firstName(name);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -191,7 +193,7 @@ class _Header extends ConsumerWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(bn ? toBnDigits(date) : date, style: text.bodySmall?.copyWith(color: c.inkSoft)),
                   Text(
-                    name.isEmpty ? s.greeting(now.hour) : '${s.greeting(now.hour)}, $name',
+                    shortName.isEmpty ? s.greeting(now.hour) : '${s.greeting(now.hour)}, $shortName',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, color: c.ink, height: 1.3),

@@ -120,6 +120,7 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
         'memberIds': FieldValue.arrayRemove([memberId]),
         'roles.$memberId': FieldValue.delete(),
         'memberNames.$memberId': FieldValue.delete(),
+        'memberPhotos.$memberId': FieldValue.delete(),
         'inviteEpoch': FieldValue.increment(1),
       });
 
@@ -130,9 +131,17 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
   Future<void> removeLegacyJoinCode(ShoppingList list) => _list(list.id).update({'joinCode': FieldValue.delete()});
 
   @override
-  Future<void> leave(ShoppingList list, AppUser user) => _list(list.id).update({
-        'memberIds': FieldValue.arrayRemove([user.uid]),
-        'roles.${user.uid}': FieldValue.delete(),
-        'memberNames.${user.uid}': FieldValue.delete(),
-      });
+  Future<void> leave(ShoppingList list, AppUser user) async {
+    // The photo first, on its own: older rules do not allow it in the leave.
+    if (list.memberPhotos.containsKey(user.uid)) {
+      try {
+        await _list(list.id).update({'memberPhotos.${user.uid}': FieldValue.delete()});
+      } catch (_) {}
+    }
+    await _list(list.id).update({
+      'memberIds': FieldValue.arrayRemove([user.uid]),
+      'roles.${user.uid}': FieldValue.delete(),
+      'memberNames.${user.uid}': FieldValue.delete(),
+    });
+  }
 }

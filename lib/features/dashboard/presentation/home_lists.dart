@@ -62,6 +62,7 @@ class HomeListCard extends ConsumerWidget {
     final c = HomeColors.of(context);
     final text = Theme.of(context).textTheme;
     final names = [for (final id in list.memberIds) list.memberNames[id] ?? '?'];
+    final photos = [for (final id in list.memberIds) list.photoOf(id)];
     String n(num v) => formatNumber(v, bengaliDigits: bn);
 
     return DecoratedBox(
@@ -119,7 +120,7 @@ class HomeListCard extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  _Members(names: names, moreText: names.length > 3 ? '+${n(names.length - 3)}' : null),
+                  _Members(names: names, photos: photos, moreText: names.length > 3 ? '+${n(names.length - 3)}' : null),
                 ]),
               ),
             ]),
@@ -172,9 +173,10 @@ class _Picture extends StatelessWidget {
 }
 
 class _Members extends StatelessWidget {
-  const _Members({required this.names, this.moreText});
+  const _Members({required this.names, required this.photos, this.moreText});
 
   final List<String> names;
+  final List<String?> photos;
   final String? moreText;
 
   static const _size = 30.0;
@@ -200,7 +202,7 @@ class _Members extends StatelessWidget {
         width: count == 0 ? 0 : _size + _step * (count - 1),
         child: Stack(children: [
           for (final (i, name) in shown.indexed)
-            Positioned(left: i * _step, child: ring(InitialAvatar(name: name, size: _size - 4))),
+            Positioned(left: i * _step, child: ring(InitialAvatar(name: name, photoUrl: photos[i], size: _size - 4))),
           if (moreText != null)
             Positioned(
               left: shown.length * _step,

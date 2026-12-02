@@ -59,7 +59,7 @@ abstract final class ItemIcons {
     'tea': ['চা', 'চা পাতা', 'tea', 'tea leaves', 'cha'],
     'coffee': ['কফি', 'coffee'],
     // Grocery
-    'rice': ['চাল', 'মিনিকেট', 'নাজিরশাইল', 'বাসমতি চাল', 'পোলাওর চাল', 'rice', 'basmati rice', 'polao rice', 'chal'],
+    'rice': ['চাল', 'মিনিকেট', 'নাজিরশাইল', 'বাসমতি চাল', 'পোলাওর চাল', 'rice', 'basmati rice', 'polao rice', 'chal', 'chaal', 'chawal'],
     'puffed_rice': ['মুড়ি', 'puffed rice', 'muri'],
     'flattened_rice': ['চিড়া', 'চিড়ে', 'flattened rice', 'chira'],
     'semai': ['সেমাই', 'লাচ্ছা সেমাই', 'vermicelli', 'semai', 'shemai'],

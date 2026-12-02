@@ -244,7 +244,7 @@ class _MemberTile extends ConsumerWidget {
     final repo = ref.read(collaborationRepositoryProvider);
 
     return ListTile(
-      leading: InitialAvatar(name: name, photoUrl: isMe ? me.photoUrl : null),
+      leading: InitialAvatar(name: name, photoUrl: isMe ? me.photoUrl : list.photoOf(memberId)),
       title: Text(isMe ? '$name (${s.you})' : name),
       subtitle: Text(roleLabel(s, role)),
       trailing: canManage
