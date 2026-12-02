@@ -39,6 +39,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/splash/
+    - assets/items/
   fonts:
     - family: NotoSansBengali
       fonts:

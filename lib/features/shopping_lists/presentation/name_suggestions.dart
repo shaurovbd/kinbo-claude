@@ -9,6 +9,7 @@ import '../domain/item_memory.dart';
 import '../domain/models.dart';
 import '../domain/quick_parser.dart';
 import '../domain/recipes.dart';
+import 'item_icon.dart';
 import 'list_providers.dart';
 
 /// Names that match what is being typed, as chips. Picking one completes the
@@ -48,7 +49,7 @@ class NameSuggestions extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
-                    avatar: const Icon(Icons.history, size: 16),
+                    avatar: ItemIcon(name: name, size: 22),
                     label: Text(_label(name, memory, bn, s.bn)),
                     onPressed: () {
                       final t = text.trimRight();
