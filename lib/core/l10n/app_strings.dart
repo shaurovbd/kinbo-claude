@@ -189,6 +189,11 @@ class AppStrings {
   String get pasteListHelp => t('WhatsApp, Messenger বা নোট থেকে লিস্ট কপি করে এখানে বসান। প্রতি লাইনে বা কমা দিয়ে একটা করে পণ্য।',
       'Copy a list from WhatsApp, Messenger or notes and paste it here. One item per line, or separated by commas.');
   String get pasteListHint => t('যেমন:\n১। আলু ২ কেজি\n২। ডিম ২ হালি\n৩। তেল ১ লিটার', 'e.g.\n1. Potatoes 2 kg\n2. Eggs 2 hali\n3. Oil 1 litre');
+  String get photoOfList => t('লিস্টের ছবি তুলুন', 'Photo of a list');
+  String get photoFromGallery => t('গ্যালারি থেকে', 'From gallery');
+  String get photoReading => t('ছবি থেকে লিস্ট পড়া হচ্ছে…', 'Reading the list from the photo…');
+  String get photoNoList => t('ছবিতে কোনো লিস্ট পাওয়া যায়নি', 'No list found in the photo');
+  String get photoReadFailed => t('ছবি পড়া যায়নি, ইন্টারনেট দেখে আবার চেষ্টা করুন', 'Could not read the photo. Check the internet and try again');
   String get pasteFromClipboard => t('কপি করা লেখা বসান', 'Paste copied text');
   String itemsFound(String n) => t('$n-টি পণ্য পাওয়া গেছে', '$n items found');
   String addItemsCount(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
