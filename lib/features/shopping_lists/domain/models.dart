@@ -34,6 +34,7 @@ class ShoppingList {
     this.inviteEpoch = 0,
     this.hasLegacyJoinCode = false,
     this.memberPhotos = const {},
+    this.shoppers = const {},
   });
 
   final String id;
@@ -61,6 +62,21 @@ class ShoppingList {
 
   /// Lists joined before the invite fix still carry the last code used.
   final bool hasLegacyJoinCode;
+
+  /// Members who said "I am at the market", with when they said it.
+  final Map<String, DateTime> shoppers;
+
+  /// How long "at the market" lasts if nobody ends it.
+  static const shoppingFor = Duration(hours: 3);
+
+  /// Members at the market now, the earliest first.
+  List<String> activeShoppers(DateTime now) {
+    final active = shoppers.entries
+        .where((e) => memberIds.contains(e.key) && now.difference(e.value) < shoppingFor)
+        .toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+    return [for (final e in active) e.key];
+  }
 
   bool get isShared => memberIds.length > 1;
   double get progress => itemCount == 0 ? 0 : (purchasedCount / itemCount).clamp(0, 1).toDouble();
@@ -96,6 +112,10 @@ class ShoppingList {
         for (final e in strMap(d['memberPhotos']).entries)
           if (e.value is String && (e.value as String).startsWith('https://')) e.key: e.value as String,
       },
+      shoppers: {
+        // A time not yet set by the server (just written offline) counts as now.
+        for (final e in strMap(d['shoppingNow']).entries) e.key: _date(e.value) ?? DateTime.now(),
+      },
     );
   }
 }
@@ -120,6 +140,7 @@ class Product {
     this.purchaseMonth,
     this.barcode,
     this.iconKey,
+    this.notFoundByName,
     this.sortOrder = 0,
     this.hasPendingWrites = false,
   });
@@ -150,6 +171,10 @@ class Product {
 
   /// A picture someone chose for this item (see ItemIcons), or "none".
   final String? iconKey;
+
+  /// Who could not find this item at the market, if anyone.
+  final String? notFoundByName;
+  bool get notFound => notFoundByName != null;
   final num sortOrder;
   final bool hasPendingWrites;
 
@@ -181,6 +206,7 @@ class Product {
       purchaseMonth: strOrNull(d['purchaseMonth']),
       barcode: strOrNull(d['barcode']),
       iconKey: strOrNull(d['iconKey']),
+      notFoundByName: strOrNull(d['notFoundByName']),
       sortOrder: _num(d['sortOrder']),
       hasPendingWrites: doc.metadata.hasPendingWrites,
     );

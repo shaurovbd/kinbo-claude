@@ -23,6 +23,7 @@ import 'item_icon.dart';
 import 'list_widgets.dart';
 import 'name_suggestions.dart';
 import 'new_list_sheet.dart';
+import 'paste_list_sheet.dart';
 import 'product_editor.dart';
 
 /// Show items under category headings (organised like a shop's aisles).
@@ -89,7 +90,7 @@ class ListDetailScreen extends ConsumerWidget {
             ],
           ),
           body: Column(children: [
-            _Summary(list: list),
+            _Summary(list: list, user: user, canEdit: canEdit),
             Expanded(child: _ProductList(list: list, user: user, canEdit: canEdit)),
             if (canEdit) _AddBar(list: list, user: user),
           ]),
@@ -100,8 +101,10 @@ class ListDetailScreen extends ConsumerWidget {
 }
 
 class _Summary extends ConsumerWidget {
-  const _Summary({required this.list});
+  const _Summary({required this.list, required this.user, required this.canEdit});
   final ShoppingList list;
+  final AppUser user;
+  final bool canEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,6 +134,7 @@ class _Summary extends ConsumerWidget {
             borderRadius: BorderRadius.circular(3),
             child: LinearProgressIndicator(value: list.progress, minHeight: 6, backgroundColor: scheme.outlineVariant),
           ),
+          if (list.isShared) _MarketBanner(list: list, user: user, canEdit: canEdit),
         ]),
       ),
     );
@@ -307,9 +311,14 @@ class _ProductRow extends ConsumerWidget {
 
     final brand = p.brand?.trim() ?? '';
     final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}${brand.isEmpty ? '' : ' · $brand'}';
+    final missing = p.notFound && !p.isPurchased;
     final meta = p.isPurchased
         ? '$qty · ${s.boughtBy(firstName(p.purchasedByName ?? ''))}'
-        : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(firstName(p.addedByName))}' : ''}';
+        : missing
+            ? '$qty · ${s.notFoundBy(firstName(p.notFoundByName ?? ''))}'
+            : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(firstName(p.addedByName))}' : ''}';
+    // At the market: a quick "not found" mark on items still to buy.
+    final atMarket = canEdit && !p.isPurchased && list.activeShoppers(DateTime.now()).contains(user.uid);
     // Who bought it, as a face: the buyer's photo, or their initial.
     final buyerName = p.purchasedByName ?? list.memberNames[p.purchasedBy] ?? '?';
     final price = p.isPurchased ? p.effectivePrice : p.estimatedPrice;
@@ -423,7 +432,7 @@ class _ProductRow extends ConsumerWidget {
                       const SizedBox(width: 6),
                     ],
                     Flexible(
-                      child: Text(meta, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      child: Text(meta, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: missing ? scheme.error : scheme.onSurfaceVariant)),
                     ),
                   ]),
                 ]),
@@ -435,6 +444,15 @@ class _ProductRow extends ConsumerWidget {
                 ),
               if (price != null && price > 0)
                 Text(formatTaka(price, bengaliDigits: bn), style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (atMarket)
+                IconButton(
+                  tooltip: p.notFound ? s.markFound(p.name) : s.markNotFound(p.name),
+                  isSelected: p.notFound,
+                  color: p.notFound ? scheme.error : scheme.onSurfaceVariant,
+                  onPressed: () => fireAndReport(context, repo.setNotFound(list, p, user, !p.notFound), s.somethingWrong),
+                  icon: const Icon(Icons.remove_shopping_cart_outlined),
+                  selectedIcon: const Icon(Icons.remove_shopping_cart),
+                ),
             ]),
           ),
         ),
@@ -453,6 +471,54 @@ class _ProductRow extends ConsumerWidget {
         child: Icon(Icons.delete_outline, color: scheme.onErrorContainer, semanticLabel: s.removeProduct),
       ),
       child: row,
+    );
+  }
+}
+
+/// "I am at the market": who is shopping right now, and the button to say
+/// so. The others see it and can add last-minute items.
+class _MarketBanner extends ConsumerWidget {
+  const _MarketBanner({required this.list, required this.user, required this.canEdit});
+  final ShoppingList list;
+  final AppUser user;
+  final bool canEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final scheme = Theme.of(context).colorScheme;
+    final shoppers = list.activeShoppers(DateTime.now());
+    final meShopping = shoppers.contains(user.uid);
+    final others = [for (final id in shoppers) if (id != user.uid) firstName(list.memberNames[id] ?? '?')].join(', ');
+    if (shoppers.isEmpty && !canEdit) return const SizedBox.shrink();
+    final text = meShopping
+        ? (others.isEmpty ? s.youAtMarket : s.youAndOthersAtMarket(others))
+        : (others.isNotEmpty ? s.atMarket(others) : s.goingShoppingHelp);
+    final active = shoppers.isNotEmpty;
+    final fg = active ? scheme.onPrimaryContainer : scheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        decoration: BoxDecoration(
+          color: active ? scheme.primaryContainer : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Icon(active ? Icons.shopping_cart : Icons.shopping_cart_outlined, size: 20, color: fg),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: fg))),
+          if (canEdit)
+            TextButton(
+              onPressed: () => fireAndReport(
+                context,
+                ref.read(listRepositoryProvider).setShopping(list, user, !meShopping),
+                s.somethingWrong,
+              ),
+              child: Text(meShopping ? s.doneShopping : s.goingShopping),
+            ),
+        ]),
+      ),
     );
   }
 }
@@ -507,6 +573,18 @@ class _AddBarState extends ConsumerState<_AddBar> {
     _focus.requestFocus();
   }
 
+  /// A list written elsewhere (WhatsApp, notes), pasted in one go.
+  Future<void> _pasteList() async {
+    final s = ref.read(stringsProvider);
+    final bn = ref.read(bnDigitsProvider);
+    final items = await showPasteList(context);
+    if (items == null || items.isEmpty || !mounted) return;
+    final history = ref.read(purchaseHistoryProvider).valueOrNull ?? const <PurchaseRecord>[];
+    final drafts = [for (final d in items) SuggestionEngine.withLearnedCategory(d, history)];
+    fireAndReport(context, ref.read(listRepositoryProvider).addProducts(widget.list, drafts, widget.user), s.somethingWrong);
+    showMessage(context, s.addedCount(formatNumber(drafts.length, bengaliDigits: bn), widget.list.name));
+  }
+
   Future<void> _voice() async {
     final s = ref.read(stringsProvider);
     final bn = ref.read(bnDigitsProvider);
@@ -553,6 +631,11 @@ class _AddBarState extends ConsumerState<_AddBar> {
                 decoration: InputDecoration(
                   hintText: s.addProductHint,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
+                  suffixIcon: IconButton(
+                    tooltip: s.pasteList,
+                    onPressed: _pasteList,
+                    icon: const Icon(Icons.content_paste_go),
+                  ),
                 ),
               ),
             ),
