@@ -33,6 +33,17 @@ class FirestoreListRepository implements ListRepository {
       .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
 
   @override
+  Stream<Set<String>> watchHiddenLists(String uid) => _db.collection(Paths.users).doc(uid).snapshots().map((d) {
+        final raw = d.data()?['hiddenLists'];
+        return raw is List ? {for (final v in raw) if (v is String) v} : <String>{};
+      });
+
+  @override
+  Future<void> setHiddenForMe(String listId, String uid, bool hidden) => _db.collection(Paths.users).doc(uid).set({
+        'hiddenLists': hidden ? FieldValue.arrayUnion([listId]) : FieldValue.arrayRemove([listId]),
+      }, SetOptions(merge: true));
+
+  @override
   Future<void> requestIcon(String name, AppUser user) => _db.collection(Paths.iconRequests).add({
         'name': _clip(name.trim(), 100),
         'uid': user.uid,

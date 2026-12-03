@@ -61,6 +61,7 @@ void main() {
           budgetProvider.overrideWith((ref, month) => Stream.value(budget)),
           expensesProvider.overrideWith((ref, month) => Stream.value(const <Expense>[])),
           itemMemoryProvider.overrideWith((ref) => Stream.value(const <String, RememberedItem>{})),
+          hiddenListsProvider.overrideWith((ref) => Stream.value(const <String>{})),
         ],
         child: MaterialApp(
           theme: dark ? AppTheme.dark() : AppTheme.light(),

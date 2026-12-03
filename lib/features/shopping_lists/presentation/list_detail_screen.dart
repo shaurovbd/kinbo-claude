@@ -157,7 +157,9 @@ class _ProductList extends ConsumerWidget {
       skipLoadingOnReload: true,
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
-      data: (all) {
+      data: (loaded) {
+        final removing = ref.watch(removingItemsProvider(list.id));
+        final all = removing.isEmpty ? loaded : loaded.where((p) => !removing.contains(p.id)).toList();
         final suggestions = canEdit ? suggestionsFor(ref, all.where((p) => !p.isPurchased).map((p) => p.name)) : const <ItemSuggestion>[];
         final suggestionRow = suggestions.isEmpty ? null : _Suggestions(list: list, user: user, items: suggestions);
         if (all.isEmpty) {
@@ -351,7 +353,35 @@ class _ProductRow extends ConsumerWidget {
       }
     }
 
-    return Padding(
+    // Swipe left to remove, with Undo: the item disappears at once and is
+    // deleted when the message goes away.
+    final canRemove = canEdit && (!p.isPurchased || isBuyer || isOwner);
+    void swipeRemove() {
+      final removing = ref.read(removingItemsProvider(list.id).notifier);
+      removing.state = {...removing.state, p.id};
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger
+          .showSnackBar(SnackBar(
+            content: Text('${p.name} · ${s.removed}'),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(label: s.undo, onPressed: () {}),
+          ))
+          .closed
+          .then((reason) {
+        if (reason == SnackBarClosedReason.action) {
+          removing.state = {...removing.state}..remove(p.id);
+          return;
+        }
+        repo.removeProduct(list, p, user).catchError((Object e) {
+          messenger.showSnackBar(SnackBar(content: Text(withErrorCode(s.somethingWrong, e)), behavior: SnackBarBehavior.floating));
+        });
+        // Let the deletion reach the list before forgetting it here.
+        Future<void>.delayed(const Duration(seconds: 2), () => removing.state = {...removing.state}..remove(p.id));
+      });
+    }
+
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: p.isPurchased ? scheme.surfaceContainerHighest.withValues(alpha: 0.5) : scheme.surface,
@@ -408,6 +438,20 @@ class _ProductRow extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    if (!canRemove) return row;
+    return Dismissible(
+      key: ValueKey('swipe-${p.id}'),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => swipeRemove(),
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(color: scheme.errorContainer, borderRadius: BorderRadius.circular(14)),
+        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer, semanticLabel: s.removeProduct),
+      ),
+      child: row,
     );
   }
 }

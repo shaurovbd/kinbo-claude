@@ -177,7 +177,7 @@ class FirebaseAuthRepository implements AuthRepository {
 
         // 3. Personal sub-collections, then the user document.
         final userRef = _db.collection(Paths.users).doc(uid);
-        for (final sub in [Paths.monthlyStats, 'budgets', 'categories']) {
+        for (final sub in [Paths.monthlyStats, Paths.itemMemory, 'budgets', 'categories']) {
           await _deleteSubcollection(userRef.collection(sub));
         }
         await userRef.delete();

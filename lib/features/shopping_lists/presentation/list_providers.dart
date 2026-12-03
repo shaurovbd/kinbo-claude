@@ -64,9 +64,24 @@ final photoSyncProvider = Provider<void>((ref) {
   }, fireImmediately: true);
 });
 
-final activeListsProvider = Provider<AsyncValue<List<ShoppingList>>>(
-  (ref) => ref.watch(myListsProvider).whenData((l) => l.where((x) => !x.archived).toList()),
-);
+/// Lists this person hid for themselves (others still see them).
+final hiddenListsProvider = StreamProvider<Set<String>>((ref) {
+  final user = ref.watch(currentUserProvider);
+  if (user == null) return Stream.value(const {});
+  return ref.watch(listRepositoryProvider).watchHiddenLists(user.uid);
+});
+
+/// Out of the way for this person: archived for everyone, or hidden by them.
+bool isShelved(ShoppingList list, Set<String> hidden) => list.archived || hidden.contains(list.id);
+
+final activeListsProvider = Provider<AsyncValue<List<ShoppingList>>>((ref) {
+  final hidden = ref.watch(hiddenListsProvider).valueOrNull ?? const <String>{};
+  return ref.watch(myListsProvider).whenData((l) => l.where((x) => !isShelved(x, hidden)).toList());
+});
+
+/// Items being removed by a swipe: hidden at once, deleted when the Undo
+/// message goes away.
+final removingItemsProvider = StateProvider.family<Set<String>, String>((ref, listId) => const {});
 
 /// One list, taken from the user's lists query: no extra document listener
 /// (saves reads) and it disappears as soon as the user leaves or is removed.

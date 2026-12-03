@@ -21,10 +21,11 @@ class ListsScreen extends ConsumerWidget {
     final filter = ref.watch(_filterProvider);
     final lists = ref.watch(myListsProvider);
 
+    final hidden = ref.watch(hiddenListsProvider).valueOrNull ?? const <String>{};
     bool keep(ShoppingList l) => switch (filter) {
-          _Filter.active => !l.archived,
-          _Filter.shared => !l.archived && l.isShared,
-          _Filter.archived => l.archived,
+          _Filter.active => !isShelved(l, hidden),
+          _Filter.shared => !isShelved(l, hidden) && l.isShared,
+          _Filter.archived => isShelved(l, hidden),
         };
 
     return Scaffold(
