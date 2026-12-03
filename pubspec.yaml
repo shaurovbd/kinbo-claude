@@ -30,6 +30,8 @@ dependencies:
   intl: any
   qr_flutter: ^4.1.0
   shared_preferences: ^2.5.3
+  firebase_ai: ^2.3.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
