@@ -33,6 +33,13 @@ class FirestoreListRepository implements ListRepository {
       .map((s) => s.docs.map(ShoppingList.fromDoc).toList());
 
   @override
+  Future<void> requestIcon(String name, AppUser user) => _db.collection(Paths.iconRequests).add({
+        'name': _clip(name.trim(), 100),
+        'uid': user.uid,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+  @override
   Future<void> setMyPhoto(ShoppingList list, String uid, String? photoUrl) =>
       _lists.doc(list.id).update({'memberPhotos.$uid': photoUrl ?? FieldValue.delete()});
 
@@ -118,6 +125,7 @@ class FirestoreListRepository implements ListRepository {
         'quantity': draft.quantity,
         'unit': draft.unit,
         'categoryId': draft.categoryId,
+        if (draft.iconKey != null) 'iconKey': draft.iconKey,
         'uses': FieldValue.increment(1),
         'updatedAt': FieldValue.serverTimestamp(),
       },
@@ -232,6 +240,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': d.categoryId,
           'estimatedPrice': d.estimatedPrice,
           'note': d.note,
+          if (d.iconKey != null) 'iconKey': d.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
           'addedByName': user.displayName,
@@ -326,6 +335,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': p.categoryId,
           'estimatedPrice': p.estimatedPrice,
           'note': p.note,
+          if (p.iconKey != null) 'iconKey': p.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
           'addedByName': user.displayName,
@@ -353,6 +363,7 @@ class FirestoreListRepository implements ListRepository {
       'estimatedPrice': draft.estimatedPrice,
       'note': draft.note,
       if (draft.barcode != null) 'barcode': draft.barcode,
+      if (draft.iconKey != null) 'iconKey': draft.iconKey,
       'isPurchased': false,
       'addedBy': user.uid,
       'addedByName': user.displayName,
@@ -387,6 +398,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': d.categoryId,
           'estimatedPrice': d.estimatedPrice,
           'note': d.note,
+          if (d.iconKey != null) 'iconKey': d.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
           'addedByName': user.displayName,
@@ -420,6 +432,7 @@ class FirestoreListRepository implements ListRepository {
         categoryId: product.categoryId,
         estimatedPrice: product.estimatedPrice,
         note: draft.note,
+        iconKey: draft.iconKey,
       );
     }
     final batch = _db.batch();
@@ -431,9 +444,19 @@ class FirestoreListRepository implements ListRepository {
       'categoryId': draft.categoryId,
       'estimatedPrice': draft.estimatedPrice,
       'note': draft.note,
+      if (draft.iconKey != null) 'iconKey': draft.iconKey,
       if (product.isPurchased) 'actualPrice': actualPrice,
       'updatedAt': FieldValue.serverTimestamp(),
     });
+    final memoryKey = rememberItems ? ItemMemory.key(draft.name) : null;
+    if (draft.iconKey != null && draft.iconKey != product.iconKey && memoryKey != null) {
+      // Next time this person adds the item, it gets the same picture.
+      batch.set(
+        ItemMemoryRepository.ref(_db, user.uid, memoryKey),
+        {'name': _clip(draft.name.trim(), 100), 'iconKey': draft.iconKey, 'updatedAt': FieldValue.serverTimestamp()},
+        SetOptions(merge: true),
+      );
+    }
     final estDelta = (draft.estimatedPrice ?? 0) - (product.estimatedPrice ?? 0);
     final listChanges = <String, dynamic>{
       'estimatedTotal': FieldValue.increment(estDelta),

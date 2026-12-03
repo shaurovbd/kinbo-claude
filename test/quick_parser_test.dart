@@ -172,4 +172,13 @@ void main() {
       expect(unit('চাদর'), 'pcs');
     });
   });
+
+  test('ginger, onion and garlic are bought by the kg, however they are written', () {
+    for (final name in ['আদা', 'পেঁয়াজ', 'পেয়াজ', 'পিঁয়াজ', 'রসুন', 'রশুন', 'ada', 'piyaj', 'peyaj', 'roshun', 'rosun', 'ginger']) {
+      final d = QuickParser.parse(name);
+      expect((d.quantity, d.unit, d.categoryId), (1, 'kg', 'vegetables'), reason: name);
+    }
+    expect(QuickParser.parse('dim').unit, 'hali');
+    expect(QuickParser.parse('dudh').unit, 'l');
+  });
 }

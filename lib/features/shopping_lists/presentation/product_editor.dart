@@ -6,6 +6,8 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
 import '../../../core/utils/formatters.dart';
 import '../domain/models.dart';
+import 'icon_picker.dart';
+import 'item_icon.dart';
 
 /// Result of the editor sheet.
 class ProductEdit {
@@ -51,6 +53,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
   late final TextEditingController _note;
   late String _unit;
   late String _category;
+  String? _iconKey;
 
   @override
   void initState() {
@@ -64,6 +67,12 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     _note = TextEditingController(text: p.note ?? '');
     _unit = Catalog.units.containsKey(p.unit) ? p.unit : 'pcs';
     _category = p.categoryId;
+    _iconKey = p.iconKey;
+  }
+
+  Future<void> _pickIcon() async {
+    final picked = await showIconPicker(context, ref, name: _name.text.trim().isEmpty ? widget.product.name : _name.text.trim());
+    if (picked != null && mounted) setState(() => _iconKey = picked);
   }
 
   @override
@@ -87,6 +96,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
           categoryId: _category,
           estimatedPrice: parseNumber(_est.text),
           note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          iconKey: _iconKey,
         ),
         actualPrice: parseNumber(_actual.text),
       ),
@@ -102,8 +112,25 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(s.editProduct, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Text(s.editProduct, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+            // The picture: tap to choose another, or none.
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _pickIcon,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _name,
+                    builder: (_, v, __) => ItemIcon(name: v.text, categoryId: _category, iconKey: _iconKey, size: 48),
+                  ),
+                  Text(s.changePicture, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: Theme.of(context).colorScheme.primary)),
+                ]),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
           TextField(controller: _name, decoration: InputDecoration(labelText: s.productName)),
           const SizedBox(height: 12),
           Row(children: [

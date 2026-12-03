@@ -44,6 +44,7 @@ abstract final class SuggestionEngine {
     'sugar': 'চিনি', 'salt': 'লবণ', 'lentil': 'ডাল', 'lentils': 'ডাল', 'dal': 'ডাল',
     'chicken': 'মুরগি', 'fish': 'মাছ', 'beef': 'গরুর মাংস', 'bread': 'পাউরুটি',
     'banana': 'কলা', 'bananas': 'কলা', 'soap': 'সাবান', 'tea': 'চা',
+    'পেয়াজ': 'পেঁয়াজ', 'পিঁয়াজ': 'পেঁয়াজ', 'পিয়াজ': 'পেঁয়াজ', 'pyaj': 'পেঁয়াজ', 'piaj': 'পেঁয়াজ', 'রশুন': 'রসুন', 'roshun': 'রসুন', 'rosun': 'রসুন', 'ada': 'আদা', 'ginger': 'আদা', 'chaal': 'চাল', 'aloo': 'আলু', 'begun': 'বেগুন', 'morich': 'মরিচ',
   };
 
   /// Key used to compare names: trimmed, lower case, single spaces, and

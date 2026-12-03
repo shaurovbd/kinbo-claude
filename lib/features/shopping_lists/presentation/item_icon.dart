@@ -4,9 +4,12 @@ import '../domain/item_icons.dart';
 
 /// The item's picture, or its category's symbol when there is no picture.
 class ItemIcon extends StatelessWidget {
-  const ItemIcon({super.key, required this.name, this.categoryId, this.size = 36, this.faded = false});
+  const ItemIcon({super.key, required this.name, this.categoryId, this.iconKey, this.size = 36, this.faded = false});
 
   final String name;
+
+  /// A chosen picture, or "none"; see ItemIcons.resolve.
+  final String? iconKey;
   final String? categoryId;
   final double size;
 
@@ -28,7 +31,7 @@ class ItemIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final asset = ItemIcons.assetFor(name);
+    final asset = ItemIcons.resolve(name, iconKey: iconKey);
     final fallback = Container(
       width: size,
       height: size,

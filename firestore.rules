@@ -222,6 +222,15 @@ service cloud.firestore {
       }
     }
 
+    // ---- Requests for item pictures: write-only, read in the console.
+    match /iconRequests/{rid} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['name', 'uid', 'createdAt'])
+        && request.resource.data.uid == me()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100;
+    }
+
     // ---- Shared barcode catalog (Phase 8)
     match /catalog/{barcode} {
       allow read: if signedIn();

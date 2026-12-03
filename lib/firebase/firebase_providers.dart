@@ -16,4 +16,5 @@ abstract final class Paths {
   static const monthlyStats = 'monthlyStats';
   static const invites = 'invites';
   static const itemMemory = 'itemMemory';
+  static const iconRequests = 'iconRequests';
 }

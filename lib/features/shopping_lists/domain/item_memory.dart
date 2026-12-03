@@ -17,6 +17,7 @@ class RememberedItem {
     this.priceQuantity,
     this.priceUnit,
     this.updatedAt,
+    this.iconKey,
   });
 
   final String name;
@@ -31,6 +32,9 @@ class RememberedItem {
   final String? priceUnit;
   final DateTime? updatedAt;
 
+  /// The picture this person chose for the item, if any.
+  final String? iconKey;
+
   factory RememberedItem.fromMap(Map<String, Object?> d) => RememberedItem(
         name: str(d['name']),
         quantity: numOr(d['quantity'], 1),
@@ -41,6 +45,7 @@ class RememberedItem {
         priceQuantity: numOrNull(d['priceQuantity']),
         priceUnit: strOrNull(d['priceUnit']),
         updatedAt: dateOrNull(d['updatedAt']),
+        iconKey: strOrNull(d['iconKey']),
       );
 
   /// A price for [quantity] [unit], from the last one paid, or null when the
@@ -74,11 +79,15 @@ abstract final class ItemMemory {
     final m = k == null ? null : memory[k];
     if (m == null) return draft;
     var quantity = draft.quantity, unit = draft.unit;
+    // A remembered "pcs" (often saved before Kinbo knew the item) gives way
+    // to the item's usual unit: আদা, পেঁয়াজ, রসুন are bought by the kg.
+    final usual = QuickParser.unitFor(draft.name);
+    final rememberedUnit = m.unit == 'pcs' && usual != 'pcs' ? usual : m.unit;
     if (!hadQuantity && !hadUnit) {
       quantity = m.quantity;
-      unit = m.unit;
+      unit = rememberedUnit;
     } else if (!hadUnit) {
-      unit = QuickParser.countUnits.contains(m.unit) ? 'pcs' : m.unit;
+      unit = QuickParser.countUnits.contains(rememberedUnit) ? 'pcs' : rememberedUnit;
     }
     return ProductDraft(
       name: draft.name,
@@ -88,6 +97,7 @@ abstract final class ItemMemory {
       estimatedPrice: draft.estimatedPrice ?? m.priceFor(quantity, unit),
       note: draft.note,
       barcode: draft.barcode,
+      iconKey: draft.iconKey ?? m.iconKey,
     );
   }
 

@@ -17,9 +17,9 @@ abstract final class ItemIcons {
     'bitter_gourd': ['করলা', 'উচ্ছে', 'bitter gourd', 'korola'],
     'green_banana': ['কাঁচকলা', 'কাঁচা কলা', 'green banana', 'plantain', 'kachkola'],
     'potato': ['আলু', 'potato', 'potatoes', 'alu', 'aloo'],
-    'onion': ['পেঁয়াজ', 'পিঁয়াজ', 'onion', 'onions', 'piyaj', 'peyaj'],
+    'onion': ['পেঁয়াজ', 'পিঁয়াজ', 'পেয়াজ', 'onion', 'onions', 'piyaj', 'peyaj', 'pyaj'],
     'tomato': ['টমেটো', 'tomato', 'tomatoes'],
-    'garlic': ['রসুন', 'garlic', 'roshun'],
+    'garlic': ['রসুন', 'রশুন', 'garlic', 'roshun', 'rosun'],
     'ginger': ['আদা', 'ginger', 'ada'],
     'green_chilli': ['কাঁচা মরিচ', 'মরিচ', 'green chilli', 'green chillies', 'chilli', 'chillies', 'morich'],
     'coriander_leaves': ['ধনেপাতা', 'ধনে পাতা', 'coriander leaves', 'coriander', 'dhonepata'],
@@ -89,6 +89,27 @@ abstract final class ItemIcons {
     'toothpaste': ['টুথপেস্ট', 'পেস্ট', 'toothpaste'],
     'tissue': ['টিস্যু', 'টিস্যু পেপার', 'tissue', 'tissues', 'tissue paper'],
   };
+
+  /// Chosen as "no picture": the category symbol is shown instead.
+  static const none = 'none';
+
+  static bool isKnown(String? key) => key != null && names.containsKey(key);
+
+  /// The picture to show: a chosen one ([iconKey]) first, then the one the
+  /// name finds. Null for "no picture" or when nothing fits.
+  static String? resolve(String name, {String? iconKey}) {
+    if (iconKey == none) return null;
+    if (isKnown(iconKey)) return '$folder/$iconKey.webp';
+    return assetFor(name);
+  }
+
+  /// A short name for the picture itself, for the picker.
+  static String label(String key, {required bool bangla}) {
+    final all = names[key] ?? const <String>[];
+    final english = all.where((n) => RegExp(r'^[a-z ]+$').hasMatch(n));
+    if (bangla) return all.isEmpty ? key : all.first;
+    return english.isEmpty ? key.replaceAll('_', ' ') : english.first;
+  }
 
   /// Asset path of the picture for [name], or null when none fits.
   static String? assetFor(String name) {

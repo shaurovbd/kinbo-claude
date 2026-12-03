@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import {
+  addDoc,
   arrayRemove,
   arrayUnion,
   collection,
@@ -14,6 +15,7 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -244,6 +246,16 @@ function expectMembers(list, ids) {
 }
 
 // ---------------------------------------------------------------- denied
+
+describe('picture requests', () => {
+  test('anyone signed in may ask for a picture, as themselves; nobody reads them', async () => {
+    await assertSucceeds(addDoc(collection(db(BOB), 'iconRequests'), { name: 'ঝাড়ু', uid: 'bob', createdAt: serverTimestamp() }));
+    await assertFails(addDoc(collection(db(BOB), 'iconRequests'), { name: 'ঝাড়ু', uid: 'alice', createdAt: serverTimestamp() }));
+    await assertFails(addDoc(collection(db(BOB), 'iconRequests'), { name: '', uid: 'bob' }));
+    await assertFails(addDoc(collection(db(BOB), 'iconRequests'), { name: 'x', uid: 'bob', extra: true }));
+    await assertFails(getDocs(collection(db(BOB), 'iconRequests')));
+  });
+});
 
 describe('denied: member photos', () => {
   test("nobody sets or removes someone else's photo", async () => {

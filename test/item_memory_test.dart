@@ -70,4 +70,13 @@ void main() {
     expect(m.priceFor(2, 'pack'), isNull);
     expect(const RememberedItem(name: 'x', quantity: 1, unit: 'kg', categoryId: 'other').priceFor(1, 'kg'), isNull);
   });
+
+  test('a remembered "pcs" gives way to the usual unit; other remembered units stay', () {
+    final old = _memory([const RememberedItem(name: 'আদা', quantity: 1, unit: 'pcs', categoryId: 'vegetables', uses: 3)]);
+    final p = QuickParser.parseDetailed('আদা');
+    final d = ItemMemory.apply(p.draft, old, hadQuantity: p.hadQuantity, hadUnit: p.hadUnit);
+    expect((d.quantity, d.unit), (1, 'kg'));
+    expect(add('ব্যাটারি').unit, 'pcs'); // no usual unit: the remembered pcs stays
+    expect(add('ডিম').unit, 'hali');
+  });
 }

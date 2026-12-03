@@ -237,6 +237,11 @@ class AppStrings {
   String get sendOnMessenger => t('Messenger-এ পাঠান', 'Send on Messenger');
   String get sendOtherApp => t('অন্য অ্যাপে (imo, SMS…)', 'Other apps (SMS, email…)');
   String appNotInstalled(String app) => t('$app নেই, অন্য অ্যাপ বেছে নিন', '$app is not installed; pick another app');
+  String get changePicture => t('ছবি বদলান', 'Change picture');
+  String get pickPicture => t('ছবি বেছে নিন', 'Pick a picture');
+  String get noPicture => t('ছবি ছাড়া', 'No picture');
+  String get requestPicture => t('মানানসই ছবি নেই? নতুন ছবি চেয়ে পাঠান', 'No good picture? Ask for a new one');
+  String get pictureRequested => t('ধন্যবাদ! পরের আপডেটে ছবিটা যোগ করার চেষ্টা করব', 'Thanks! We will try to add it in an update');
   String get pasteCode => t('পেস্ট করুন', 'Paste');
   String get scanInviteQr => t('QR স্ক্যান করুন', 'Scan QR');
   String get noCodeFound => t('এতে কোনো ইনভাইট কোড পাওয়া যায়নি', 'No invite code found in that');

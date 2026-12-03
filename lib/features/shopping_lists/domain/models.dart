@@ -118,6 +118,7 @@ class Product {
     this.purchasedAt,
     this.purchaseMonth,
     this.barcode,
+    this.iconKey,
     this.sortOrder = 0,
     this.hasPendingWrites = false,
   });
@@ -142,6 +143,9 @@ class Product {
 
   /// Set when the item was added by scanning.
   final String? barcode;
+
+  /// A picture someone chose for this item (see ItemIcons), or "none".
+  final String? iconKey;
   final num sortOrder;
   final bool hasPendingWrites;
 
@@ -171,6 +175,7 @@ class Product {
       purchasedAt: _date(d['purchasedAt']),
       purchaseMonth: strOrNull(d['purchaseMonth']),
       barcode: strOrNull(d['barcode']),
+      iconKey: strOrNull(d['iconKey']),
       sortOrder: _num(d['sortOrder']),
       hasPendingWrites: doc.metadata.hasPendingWrites,
     );
@@ -187,6 +192,7 @@ class ProductDraft {
     this.estimatedPrice,
     this.note,
     this.barcode,
+    this.iconKey,
   });
 
   final String name;
@@ -198,6 +204,9 @@ class ProductDraft {
 
   /// Set when the item was added by scanning.
   final String? barcode;
+
+  /// A chosen picture (see ItemIcons), or null for the one its name finds.
+  final String? iconKey;
 }
 
 class Activity {
