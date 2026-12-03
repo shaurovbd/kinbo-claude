@@ -171,6 +171,37 @@ abstract final class QuickParser {
   static List<({ProductDraft draft, bool hadQuantity, bool hadUnit})> parseManyDetailed(String input) =>
       [for (final p in _parts(input)) parseDetailed(p)];
 
+  /// Cleans a list pasted from WhatsApp, Messenger or notes, one item per
+  /// line, before [parseMany]: drops chat headers ("[10:15, 03/12] মা: "),
+  /// bullets, numbering ("১।", "2.", "(৩)"), emoji, and heading lines such
+  /// as "বাজারের লিস্ট:". "আলু - ২ কেজি" and "ডিম: ২ হালি" become "আলু ২ কেজি".
+  static String cleanPasted(String text) {
+    final out = <String>[];
+    for (final raw in text.split(RegExp(r'\r?\n'))) {
+      final trimmed = raw.trim();
+      // A heading: ends with a colon (or ":-") and has no amount.
+      if (RegExp(r'[:：]-?$').hasMatch(trimmed) && !RegExp(r'[0-9০-৯]').hasMatch(trimmed)) continue;
+      final line = raw
+          // Copied WhatsApp message: "[10:15, 03/12/2026] Name: text"
+          .replaceFirst(RegExp(r'^\s*\[[^\]]{1,40}\]\s*[^:\[\]]{1,40}:\s*'), '')
+          // Exported WhatsApp chat: "03/12/2026, 10:15 - Name: text"
+          .replaceFirst(
+              RegExp(r'^\s*[0-9০-৯]{1,4}[/.-][0-9০-৯]{1,2}[/.-][0-9০-৯]{1,4},?\s+[0-9০-৯]{1,2}:[0-9০-৯]{2}(\s?[aApP][mM])?\s+-\s+[^:]{1,40}:\s*'),
+              '')
+          .replaceAll(RegExp(r'[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]', unicode: true), ' ')
+          // Bullets and check marks.
+          .replaceFirst(RegExp(r'^\s*[-–—•●○◦▪▫■□☐*>·]+\s*'), '')
+          // Numbering: "১।", "2)", "(৩)" and "1. " (not "2.5 কেজি").
+          .replaceFirst(RegExp(r'^\s*\(?[0-9০-৯]{1,2}\s*[।)]\s*'), '')
+          .replaceFirst(RegExp(r'^\s*[0-9০-৯]{1,2}\.\s+'), '')
+          // "আলু - ২ কেজি", "চাল = ৫ কেজি", "ডিম: ২ হালি"
+          .replaceAll(RegExp(r'\s*[=:]\s+|\s+[-–—=]+\s+'), ' ')
+          .trim();
+      if (line.isNotEmpty) out.add(line);
+    }
+    return out.join('\n');
+  }
+
   static Iterable<String> _parts(String input) {
     final joined = input.replaceAllMapped(
       RegExp(r'(^|\s)(আর|এবং|ও|and)(?=\s|$)', caseSensitive: false),

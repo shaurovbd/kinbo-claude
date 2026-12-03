@@ -44,4 +44,10 @@ abstract interface class ListRepository {
   Future<void> updateProduct(ShoppingList list, Product product, ProductDraft draft, AppUser user, {num? actualPrice});
   Future<void> setPurchased(ShoppingList list, Product product, bool purchased, AppUser user);
   Future<void> removeProduct(ShoppingList list, Product product, AppUser user);
+
+  /// "I am at the market" for [list], or done.
+  Future<void> setShopping(ShoppingList list, AppUser user, bool shopping);
+
+  /// Marks an item as not found at the market, or clears the mark.
+  Future<void> setNotFound(ShoppingList list, Product product, AppUser user, bool notFound);
 }

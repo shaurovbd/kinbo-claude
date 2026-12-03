@@ -544,6 +544,8 @@ class FirestoreListRepository implements ListRepository {
         'purchasedByName': user.displayName,
         'purchasedAt': FieldValue.serverTimestamp(),
         'actualPrice': price,
+        // Found after all.
+        if (product.notFound) ...{'notFoundBy': FieldValue.delete(), 'notFoundByName': FieldValue.delete()},
         'updatedAt': FieldValue.serverTimestamp(),
       });
       batch.update(_list(list.id), {
@@ -635,4 +637,17 @@ class FirestoreListRepository implements ListRepository {
     batch.update(_list(list.id), changes);
     return _commitThenLog(batch, () => _logActivity(list, user, 'removed', productName: product.name));
   }
+
+  @override
+  Future<void> setShopping(ShoppingList list, AppUser user, bool shopping) => _list(list.id).update({
+        'shoppingNow.${user.uid}': shopping ? FieldValue.serverTimestamp() : FieldValue.delete(),
+      });
+
+  @override
+  Future<void> setNotFound(ShoppingList list, Product product, AppUser user, bool notFound) =>
+      _products(list.id).doc(product.id).update({
+        'notFoundBy': notFound ? user.uid : FieldValue.delete(),
+        'notFoundByName': notFound ? user.displayName : FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
 }

@@ -176,6 +176,22 @@ class AppStrings {
       'Tip: you can also use the keyboard\'s mic 🎤 in the text box');
   String get voiceError => t('শুনতে সমস্যা হয়েছে, আবার চেষ্টা করুন', 'Could not hear that, try again');
   String addItems(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
+  String get goingShopping => t('আমি বাজারে যাচ্ছি', 'I am going shopping');
+  String get doneShopping => t('বাজার শেষ', 'Done');
+  String get goingShoppingHelp => t('বাজারে গেলে জানান, সবাই শেষ মুহূর্তের পণ্য যোগ করতে পারবে', 'Going shopping? Let the others add last-minute items');
+  String atMarket(String names) => t('$names এখন বাজারে, কিছু লাগলে লিস্টে যোগ করুন', '$names is at the market now. Add anything you need');
+  String get youAtMarket => t('আপনি বাজারে আছেন। কোনো পণ্য না পেলে পাশের কার্ট বাটন চাপুন', 'You are at the market. Tap the cart button on an item you cannot find');
+  String youAndOthersAtMarket(String names) => t('আপনি আর $names বাজারে আছেন', 'You and $names are at the market');
+  String notFoundBy(String name) => t('$name পাননি', '$name could not find it');
+  String markNotFound(String item) => t('$item পাওয়া যায়নি', '$item not found');
+  String markFound(String item) => t('$item পাওয়া গেছে', '$item found');
+  String get pasteList => t('লেখা লিস্ট যোগ করুন', 'Add a written list');
+  String get pasteListHelp => t('WhatsApp, Messenger বা নোট থেকে লিস্ট কপি করে এখানে বসান। প্রতি লাইনে বা কমা দিয়ে একটা করে পণ্য।',
+      'Copy a list from WhatsApp, Messenger or notes and paste it here. One item per line, or separated by commas.');
+  String get pasteListHint => t('যেমন:\n১। আলু ২ কেজি\n২। ডিম ২ হালি\n৩। তেল ১ লিটার', 'e.g.\n1. Potatoes 2 kg\n2. Eggs 2 hali\n3. Oil 1 litre');
+  String get pasteFromClipboard => t('কপি করা লেখা বসান', 'Paste copied text');
+  String itemsFound(String n) => t('$n-টি পণ্য পাওয়া গেছে', '$n items found');
+  String addItemsCount(String n) => t('$n-টি পণ্য যোগ করুন', 'Add $n items');
   String addedCount(String n, String list) => t('$n-টি পণ্য "$list"-এ যোগ হয়েছে', '$n items added to "$list"');
   String get scanBarcode => t('বারকোড স্ক্যান', 'Scan barcode');
   String get scanHint => t('পণ্যের বারকোড ফ্রেমের ভেতরে ধরুন', 'Hold the barcode inside the frame');
