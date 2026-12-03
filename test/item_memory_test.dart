@@ -87,12 +87,12 @@ void main() {
       const RememberedItem(name: 'চানাচুর', quantity: 1, unit: 'pcs', categoryId: 'snacks', uses: 1, brand: 'Pran', brands: ['Pran']),
     ]);
 
-    test('empty field: only this item's brands, the last used first', () {
+    test("empty field: only this item's brands, the last used first", () {
       expect(ItemMemory.brandSuggestions('', 'চাল', withBrands), ['চাষী', 'রশিদ']);
       expect(ItemMemory.brandSuggestions('', 'ডাল', withBrands), isEmpty);
     });
 
-    test('typing: this item's brands first, then other items' brands', () {
+    test("typing: this item's brands first, then other items' brands", () {
       expect(ItemMemory.brandSuggestions('র', 'চাল', withBrands), ['রশিদ', 'রূপচাঁদা']);
       expect(ItemMemory.brandSuggestions('pr', 'ডাল', withBrands), ['Pran']);
     });
