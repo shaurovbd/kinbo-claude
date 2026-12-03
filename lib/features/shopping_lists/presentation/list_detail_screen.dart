@@ -152,6 +152,9 @@ class _ProductList extends ConsumerWidget {
     final filter = ref.watch(_categoryFilterProvider(list.id));
 
     return products.when(
+      // Keep showing the items (and the scroll position) while the listener
+      // restarts; only the very first load shows a spinner.
+      skipLoadingOnReload: true,
       loading: () => const LoadingView(),
       error: (e, _) => ErrorView(message: s.somethingWrong, error: e, retryLabel: s.retry, onRetry: () => ref.invalidate(productsProvider(list.id))),
       data: (all) {
@@ -370,7 +373,7 @@ class _ProductRow extends ConsumerWidget {
                   color: p.isPurchased ? scheme.primary : scheme.onSurfaceVariant,
                 ),
               ),
-              ItemIcon(name: p.name, categoryId: p.categoryId, size: 36, faded: p.isPurchased),
+              ItemIcon(name: p.name, categoryId: p.categoryId, iconKey: p.iconKey, size: 36, faded: p.isPurchased),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

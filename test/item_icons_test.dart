@@ -51,4 +51,15 @@ void main() {
     final withIcon = names.where((n) => ItemIcons.keyFor(n) != null).length;
     expect(withIcon / names.length, greaterThan(0.6));
   });
+
+  test('a chosen picture wins; "none" shows no picture; unknown keys are ignored', () {
+    expect(ItemIcons.resolve('ঝাড়ু', iconKey: 'detergent'), 'assets/items/detergent.webp');
+    expect(ItemIcons.resolve('ডিম', iconKey: ItemIcons.none), isNull);
+    expect(ItemIcons.resolve('ডিম', iconKey: 'made_up'), 'assets/items/eggs.webp');
+    expect(ItemIcons.resolve('ডিম'), 'assets/items/eggs.webp');
+    expect(ItemIcons.label('eggs', bangla: true), 'ডিম');
+    expect(ItemIcons.label('eggs', bangla: false), 'egg');
+    expect(ItemIcons.keyFor('পেয়াজ'), 'onion');
+    expect(ItemIcons.keyFor('rosun'), 'garlic');
+  });
 }

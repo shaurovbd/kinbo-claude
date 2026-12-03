@@ -79,10 +79,18 @@ final listProvider = Provider.family<AsyncValue<ShoppingList?>, String>((ref, id
   });
 });
 
-/// True while the list was made on this phone and has not reached the server.
-final listPendingProvider = Provider.family<bool, String>(
-  (ref, id) => ref.watch(listProvider(id).select((l) => l.valueOrNull?.hasPendingWrites ?? false)),
-);
+/// Lists seen saved on the server at least once while the app runs.
+final _listsOnServerProvider = Provider<Set<String>>((ref) => <String>{});
+
+/// True while the list was made on this phone and has not reached the server
+/// yet. Once it has, an ordinary edit (which also has pending writes for a
+/// moment) does not make it true again.
+final listPendingProvider = Provider.family<bool, String>((ref, id) {
+  final pending = ref.watch(listProvider(id).select((l) => l.valueOrNull?.hasPendingWrites ?? false));
+  final onServer = ref.watch(_listsOnServerProvider);
+  if (!pending) onServer.add(id);
+  return pending && !onServer.contains(id);
+});
 
 /// The items of a list. A list that has not reached the server yet is read
 /// from this phone only; the server would refuse until the list exists there.

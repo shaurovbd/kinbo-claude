@@ -49,7 +49,7 @@ class NameSuggestions extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
-                    avatar: ItemIcon(name: name, size: 22),
+                    avatar: ItemIcon(name: name, iconKey: memory[ItemMemory.key(name)]?.iconKey, size: 22),
                     label: Text(_label(name, memory, bn, s.bn)),
                     onPressed: () {
                       final t = text.trimRight();

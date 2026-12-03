@@ -31,6 +31,10 @@ abstract interface class ListRepository {
   /// Several items at once (e.g. a recipe's ingredients), in batches.
   Future<void> addProducts(ShoppingList list, List<ProductDraft> drafts, AppUser user);
 
+  /// Asks Kinbo's makers for a picture for [name]: they read these requests
+  /// in the Firebase console. Nobody can read them in the app.
+  Future<void> requestIcon(String name, AppUser user);
+
   /// Shows the user's profile photo to the other members (null removes it).
   Future<void> setMyPhoto(ShoppingList list, String uid, String? photoUrl);
   Future<void> updateProduct(ShoppingList list, Product product, ProductDraft draft, AppUser user, {num? actualPrice});

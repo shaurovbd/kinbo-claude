@@ -34,6 +34,8 @@ abstract final class QuickParser {
     'হলুদ': 'spices', 'জিরা': 'spices', 'মসলা': 'spices',
     'সাবান': 'personal_care', 'শ্যাম্পু': 'personal_care', 'টুথপেস্ট': 'personal_care', 'soap': 'personal_care', 'shampoo': 'personal_care',
     'ডিটারজেন্ট': 'household', 'টিস্যু': 'household', 'detergent': 'household', 'tissue': 'household',
+    // Other spellings and Banglish
+    'পেয়াজ': 'vegetables', 'পিঁয়াজ': 'vegetables', 'পিয়াজ': 'vegetables', 'রশুন': 'vegetables', 'আদা': 'vegetables', 'piyaj': 'vegetables', 'peyaj': 'vegetables', 'pyaj': 'vegetables', 'piaj': 'vegetables', 'roshun': 'vegetables', 'rosun': 'vegetables', 'rasun': 'vegetables', 'ada': 'vegetables', 'alu': 'vegetables', 'aloo': 'vegetables', 'begun': 'vegetables', 'morich': 'vegetables', 'gajor': 'vegetables', 'potol': 'vegetables', 'korola': 'vegetables', 'shosha': 'vegetables', 'ginger': 'vegetables', 'chal': 'grocery', 'chaal': 'grocery', 'dal': 'grocery', 'daal': 'grocery', 'tel': 'grocery', 'atta': 'grocery', 'chini': 'grocery', 'lobon': 'grocery', 'chola': 'grocery', 'muri': 'grocery', 'chira': 'grocery', 'dim': 'dairy_eggs', 'dudh': 'dairy_eggs', 'mach': 'fish_meat', 'maach': 'fish_meat', 'murgi': 'fish_meat', 'mangsho': 'fish_meat', 'kola': 'fruits',
   };
 
   /// How each item is usually bought in Bangladesh, used when no unit was
@@ -62,6 +64,8 @@ abstract final class QuickParser {
     'detergent': 'pack', 'tissue': 'pack',
     // pieces, so a longer name like "সয়াবিন তেলের বোতল" or "ডিমের ট্রে" stays countable
     'বোতল': 'pcs', 'ট্রে': 'pcs', 'বক্স': 'pcs', 'bottle': 'pcs', 'tray': 'pcs', 'box': 'pcs',
+    // Other spellings and Banglish
+    'পেয়াজ': 'kg', 'পিঁয়াজ': 'kg', 'পিয়াজ': 'kg', 'রশুন': 'kg', 'piyaj': 'kg', 'peyaj': 'kg', 'pyaj': 'kg', 'piaj': 'kg', 'roshun': 'kg', 'rosun': 'kg', 'rasun': 'kg', 'ada': 'kg', 'alu': 'kg', 'aloo': 'kg', 'begun': 'kg', 'morich': 'kg', 'gajor': 'kg', 'potol': 'kg', 'korola': 'kg', 'shosha': 'kg', 'chal': 'kg', 'chaal': 'kg', 'daal': 'kg', 'atta': 'kg', 'chini': 'kg', 'mach': 'kg', 'maach': 'kg', 'murgi': 'kg', 'mangsho': 'kg', 'gorur': 'kg', 'khashi': 'kg', 'chola': 'kg', 'muri': 'kg', 'chira': 'kg', 'dudh': 'l', 'tel': 'l', 'dim': 'hali', 'lebu': 'hali', 'kola': 'dozen',
   };
 
   /// Units that mean a fixed count (4 or 12). "৫ ডিম" is five eggs, not five
