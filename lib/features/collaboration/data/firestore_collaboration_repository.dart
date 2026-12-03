@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+
 
 import '../../../firebase/firebase_providers.dart';
 import '../../authentication/domain/app_user.dart';
@@ -43,17 +45,36 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
     return Invite(code: code, listId: list.id, role: role, expiresAt: expiresAt);
   }
 
+  /// Reads the invite from the server. An invite link often cold-starts the
+  /// app, and Firestore's first connection attempt can fail before it is up;
+  /// a server read then fails at once with 'unavailable'. So wait and retry a
+  /// few times before giving up.
+  Future<DocumentSnapshot<Map<String, dynamic>>> _fetchInvite(String code) async {
+    const delays = [Duration(seconds: 1), Duration(seconds: 2), Duration(seconds: 3), Duration(seconds: 4)];
+    for (var attempt = 0;; attempt++) {
+      try {
+        return await _db
+            .collection(Paths.invites)
+            .doc(code)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 15));
+      } on TimeoutException {
+        if (attempt >= delays.length) {
+          throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable', message: 'Invite read timed out');
+        }
+      } on FirebaseException catch (e) {
+        if (e.code != 'unavailable') throw const CollaborationFailure('invite-invalid');
+        if (attempt >= delays.length) rethrow;
+      }
+      await Future<void>.delayed(delays[attempt]);
+    }
+  }
+
   @override
   Future<InvitePreview> previewInvite(String rawCode) async {
     final code = normalize(rawCode);
     if (code.length != 8) throw const CollaborationFailure('invite-invalid');
-    final DocumentSnapshot<Map<String, dynamic>> invite;
-    try {
-      invite = await _db.collection(Paths.invites).doc(code).get(const GetOptions(source: Source.server));
-    } on FirebaseException catch (e) {
-      if (e.code == 'unavailable') rethrow;
-      throw const CollaborationFailure('invite-invalid');
-    }
+    final invite = await _fetchInvite(code);
     final data = invite.data();
     final listId = data == null ? '' : str(data['listId']);
     if (!invite.exists || data == null || listId.isEmpty) throw const CollaborationFailure('invite-invalid');
@@ -73,13 +94,7 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
     final code = normalize(rawCode);
     if (code.length != 8) throw const CollaborationFailure('invite-invalid');
 
-    final DocumentSnapshot<Map<String, dynamic>> invite;
-    try {
-      invite = await _db.collection(Paths.invites).doc(code).get(const GetOptions(source: Source.server));
-    } on FirebaseException catch (e) {
-      if (e.code == 'unavailable') rethrow;
-      throw const CollaborationFailure('invite-invalid');
-    }
+    final invite = await _fetchInvite(code);
     final data = invite.data();
     if (!invite.exists || data == null) throw const CollaborationFailure('invite-invalid');
 

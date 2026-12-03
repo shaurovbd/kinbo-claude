@@ -30,6 +30,10 @@ class _JoinInviteScreenState extends ConsumerState<JoinInviteScreen> {
     _preview = ref.read(collaborationRepositoryProvider).previewInvite(widget.code);
   }
 
+  void _reload() => setState(() {
+        _preview = ref.read(collaborationRepositoryProvider).previewInvite(widget.code);
+      });
+
   void _home() => context.go('/home');
 
   void _openList(String listId) {
@@ -78,7 +82,18 @@ class _JoinInviteScreenState extends ConsumerState<JoinInviteScreen> {
             final text = error is CollaborationFailure
                 ? (error.code == 'invite-expired' ? s.inviteExpired : s.inviteInvalid)
                 : withErrorCode(s.inviteNeedsInternet, error ?? '');
-            return EmptyState(icon: Icons.link_off, title: text);
+            return EmptyState(
+              icon: Icons.link_off,
+              title: text,
+              // A network problem can pass; an invalid or expired code cannot.
+              action: error is CollaborationFailure
+                  ? null
+                  : FilledButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(s.retry),
+                    ),
+            );
           }
           final invite = snap.data!;
           final member = myLists.any((l) => l.id == invite.listId);
