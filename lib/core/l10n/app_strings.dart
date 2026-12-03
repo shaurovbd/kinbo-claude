@@ -150,6 +150,8 @@ class AppStrings {
   String get actualPrice => t('আসল দাম (৳)', 'Actual price (৳)');
   String get category => t('ক্যাটাগরি', 'Category');
   String get note => t('নোট', 'Note');
+  String get brand => t('ব্র্যান্ড', 'Brand');
+  String get brandHint => t('যেমন: প্রাণ, তীর, চাষী', 'e.g. Pran, Teer, Chashi');
   String get removeProduct => t('পণ্য মুছুন', 'Remove item');
   String get undo => t('ফেরান', 'Undo');
   String get removed => t('মুছে ফেলা হয়েছে', 'Removed');

@@ -137,6 +137,10 @@ class FirestoreListRepository implements ListRepository {
         'unit': draft.unit,
         'categoryId': draft.categoryId,
         if (draft.iconKey != null) 'iconKey': draft.iconKey,
+        if (draft.brand != null) ...{
+          'brand': draft.brand,
+          'brands': FieldValue.arrayUnion([draft.brand]),
+        },
         'uses': FieldValue.increment(1),
         'updatedAt': FieldValue.serverTimestamp(),
       },
@@ -251,6 +255,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': d.categoryId,
           'estimatedPrice': d.estimatedPrice,
           'note': d.note,
+          if (d.brand != null) 'brand': d.brand,
           if (d.iconKey != null) 'iconKey': d.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
@@ -346,6 +351,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': p.categoryId,
           'estimatedPrice': p.estimatedPrice,
           'note': p.note,
+          if (p.brand != null) 'brand': p.brand,
           if (p.iconKey != null) 'iconKey': p.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
@@ -373,6 +379,7 @@ class FirestoreListRepository implements ListRepository {
       'categoryId': draft.categoryId,
       'estimatedPrice': draft.estimatedPrice,
       'note': draft.note,
+      if (draft.brand != null) 'brand': draft.brand,
       if (draft.barcode != null) 'barcode': draft.barcode,
       if (draft.iconKey != null) 'iconKey': draft.iconKey,
       'isPurchased': false,
@@ -409,6 +416,7 @@ class FirestoreListRepository implements ListRepository {
           'categoryId': d.categoryId,
           'estimatedPrice': d.estimatedPrice,
           'note': d.note,
+          if (d.brand != null) 'brand': d.brand,
           if (d.iconKey != null) 'iconKey': d.iconKey,
           'isPurchased': false,
           'addedBy': user.uid,
@@ -443,6 +451,7 @@ class FirestoreListRepository implements ListRepository {
         categoryId: product.categoryId,
         estimatedPrice: product.estimatedPrice,
         note: draft.note,
+        brand: draft.brand,
         iconKey: draft.iconKey,
       );
     }
@@ -455,16 +464,32 @@ class FirestoreListRepository implements ListRepository {
       'categoryId': draft.categoryId,
       'estimatedPrice': draft.estimatedPrice,
       'note': draft.note,
+      'brand': draft.brand,
       if (draft.iconKey != null) 'iconKey': draft.iconKey,
       if (product.isPurchased) 'actualPrice': actualPrice,
       'updatedAt': FieldValue.serverTimestamp(),
     });
     final memoryKey = rememberItems ? ItemMemory.key(draft.name) : null;
-    if (draft.iconKey != null && draft.iconKey != product.iconKey && memoryKey != null) {
-      // Next time this person adds the item, it gets the same picture.
+    final newIcon = draft.iconKey != null && draft.iconKey != product.iconKey;
+    final newBrand = draft.brand != null && draft.brand != product.brand;
+    if ((newIcon || newBrand) && memoryKey != null) {
+      // Next time this person adds the item, it gets the same picture, and
+      // the brand is suggested.
       batch.set(
         ItemMemoryRepository.ref(_db, user.uid, memoryKey),
-        {'name': _clip(draft.name.trim(), 100), 'iconKey': draft.iconKey, 'updatedAt': FieldValue.serverTimestamp()},
+        {
+          'name': _clip(draft.name.trim(), 100),
+          if (newIcon) 'iconKey': draft.iconKey,
+          if (newBrand) ...{
+            // So an item remembered first here does not fall back to "1 pcs".
+            'quantity': draft.quantity,
+            'unit': draft.unit,
+            'categoryId': draft.categoryId,
+            'brand': draft.brand,
+            'brands': FieldValue.arrayUnion([draft.brand]),
+          },
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
         SetOptions(merge: true),
       );
     }

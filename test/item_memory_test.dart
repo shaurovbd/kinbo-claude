@@ -79,4 +79,33 @@ void main() {
     expect(add('ব্যাটারি').unit, 'pcs'); // no usual unit: the remembered pcs stays
     expect(add('ডিম').unit, 'hali');
   });
+
+  group('brands', () {
+    final withBrands = _memory([
+      const RememberedItem(name: 'চাল', quantity: 5, unit: 'kg', categoryId: 'grocery', uses: 8, brand: 'চাষী', brands: ['রশিদ', 'চাষী']),
+      const RememberedItem(name: 'তেল', quantity: 1, unit: 'l', categoryId: 'grocery', uses: 3, brand: 'তীর', brands: ['তীর', 'রূপচাঁদা']),
+      const RememberedItem(name: 'চানাচুর', quantity: 1, unit: 'pcs', categoryId: 'snacks', uses: 1, brand: 'Pran', brands: ['Pran']),
+    ]);
+
+    test("empty field: only this item's brands, the last used first", () {
+      expect(ItemMemory.brandSuggestions('', 'চাল', withBrands), ['চাষী', 'রশিদ']);
+      expect(ItemMemory.brandSuggestions('', 'ডাল', withBrands), isEmpty);
+    });
+
+    test("typing: this item's brands first, then other items' brands", () {
+      expect(ItemMemory.brandSuggestions('র', 'চাল', withBrands), ['রশিদ', 'রূপচাঁদা']);
+      expect(ItemMemory.brandSuggestions('pr', 'ডাল', withBrands), ['Pran']);
+    });
+
+    test('the brand already typed is not suggested again', () {
+      expect(ItemMemory.brandSuggestions('চাষী', 'চাল', withBrands), isEmpty);
+    });
+
+    test('cleanBrand trims and drops empty', () {
+      expect(ItemMemory.cleanBrand('  প্রাণ   আপ  '), 'প্রাণ আপ');
+      expect(ItemMemory.cleanBrand('   '), isNull);
+      expect(ItemMemory.cleanBrand(null), isNull);
+      expect(ItemMemory.cleanBrand('x' * 50)!.length, 40);
+    });
+  });
 }

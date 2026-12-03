@@ -305,7 +305,8 @@ class _ProductRow extends ConsumerWidget {
     final isOwner = list.roleOf(user.uid) == ListRole.owner;
     final canToggle = canEdit && (!p.isPurchased || isBuyer);
 
-    final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}';
+    final brand = p.brand?.trim() ?? '';
+    final qty = '${formatQuantity(p.quantity, bengaliDigits: bn)} ${Catalog.unitLabel(p.unit, bnText)}${brand.isEmpty ? '' : ' · $brand'}';
     final meta = p.isPurchased
         ? '$qty · ${s.boughtBy(firstName(p.purchasedByName ?? ''))}'
         : '$qty · ${Catalog.category(p.categoryId).label(bnText)}${list.isShared ? ' · ${s.addedBy(firstName(p.addedByName))}' : ''}';
