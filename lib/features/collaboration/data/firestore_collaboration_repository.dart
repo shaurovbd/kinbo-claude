@@ -36,10 +36,36 @@ class FirestoreCollaborationRepository implements CollaborationRepository {
       'role': role.name,
       'epoch': list.inviteEpoch,
       'createdBy': user.uid,
+      'fromName': user.displayName.length > 80 ? user.displayName.substring(0, 80) : user.displayName,
       'createdAt': FieldValue.serverTimestamp(),
       'expiresAt': Timestamp.fromDate(expiresAt),
     });
     return Invite(code: code, listId: list.id, role: role, expiresAt: expiresAt);
+  }
+
+  @override
+  Future<InvitePreview> previewInvite(String rawCode) async {
+    final code = normalize(rawCode);
+    if (code.length != 8) throw const CollaborationFailure('invite-invalid');
+    final DocumentSnapshot<Map<String, dynamic>> invite;
+    try {
+      invite = await _db.collection(Paths.invites).doc(code).get(const GetOptions(source: Source.server));
+    } on FirebaseException catch (e) {
+      if (e.code == 'unavailable') rethrow;
+      throw const CollaborationFailure('invite-invalid');
+    }
+    final data = invite.data();
+    final listId = data == null ? '' : str(data['listId']);
+    if (!invite.exists || data == null || listId.isEmpty) throw const CollaborationFailure('invite-invalid');
+    final expiresAt = dateOrNull(data['expiresAt']);
+    if (expiresAt == null || expiresAt.isBefore(DateTime.now())) throw const CollaborationFailure('invite-expired');
+    return InvitePreview(
+      code: code,
+      listId: listId,
+      listName: str(data['listName'], ''),
+      role: data['role'] == 'viewer' ? ListRole.viewer : ListRole.editor,
+      fromName: strOrNull(data['fromName']),
+    );
   }
 
   @override

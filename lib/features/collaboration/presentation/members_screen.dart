@@ -166,7 +166,7 @@ Future<void> showInviteCode(BuildContext context, WidgetRef ref, ShoppingList li
   final from = firstName(ref.read(currentUserProvider)?.displayName ?? '');
   final until = DateFormat('d MMMM', lang).format(invite.expiresAt);
   final spaced = InviteCode.spaced(invite.code);
-  final message = s.inviteMessage(from.isEmpty ? 'Kinbo' : from, list.name, spaced);
+  final message = s.inviteMessage(from.isEmpty ? 'Kinbo' : from, list.name, spaced, InviteCode.link(invite.code));
 
   Future<void> sendTo(List<String> app, String appName) async {
     if (await NativeShare.shareTo(app, message)) return;

@@ -3,9 +3,12 @@ abstract final class InviteCode {
   static const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   static const _c = '[A-HJKMNP-Z2-9]';
 
-  /// What the QR code holds. Kinbo's scanner reads it; later an https link
-  /// can carry the same code.
-  static String link(String code) => 'kinbo://join/$code';
+  /// Kinbo's web address (Firebase Hosting). Its /j/ links open the app's
+  /// join screen; without the app they show a small page with the code.
+  static const webHost = 'kinbo-1ac5d.web.app';
+
+  /// The invite link, also what the QR code holds (a phone camera opens it).
+  static String link(String code) => 'https://$webHost/j/$code';
 
   /// "AB12CD34" → "AB12 CD34", easier to read out.
   static String spaced(String code) => code.length == 8 ? '${code.substring(0, 4)} ${code.substring(4)}' : code;
@@ -18,7 +21,7 @@ abstract final class InviteCode {
     final link = RegExp('(?:kinbo://join/|/j/)($_c{8})(?![A-Za-z0-9])', caseSensitive: false).firstMatch(text);
     if (link != null) return link.group(1)!.toUpperCase();
     // In a message the code is written in capitals, "AB12 CD34".
-    final inText = RegExp('(?<![A-Za-z0-9])($_c{4})[ \-]?($_c{4})(?![A-Za-z0-9])').firstMatch(text);
+    final inText = RegExp('(?<![A-Za-z0-9])($_c{4})[ -]?($_c{4})(?![A-Za-z0-9])').firstMatch(text);
     if (inText != null) return '${inText.group(1)}${inText.group(2)}';
     return null;
   }
