@@ -113,6 +113,7 @@ class Product {
     this.estimatedPrice,
     this.actualPrice,
     this.note,
+    this.brand,
     this.purchasedBy,
     this.purchasedByName,
     this.purchasedAt,
@@ -134,6 +135,9 @@ class Product {
   final num? estimatedPrice;
   final num? actualPrice;
   final String? note;
+
+  /// The brand the person wants, typed by them (e.g. "প্রাণ"), if any.
+  final String? brand;
   final String? purchasedBy;
   final String? purchasedByName;
   final DateTime? purchasedAt;
@@ -170,6 +174,7 @@ class Product {
       estimatedPrice: numOrNull(d['estimatedPrice']),
       actualPrice: numOrNull(d['actualPrice']),
       note: strOrNull(d['note']),
+      brand: strOrNull(d['brand']),
       purchasedBy: strOrNull(d['purchasedBy']),
       purchasedByName: strOrNull(d['purchasedByName']),
       purchasedAt: _date(d['purchasedAt']),
@@ -191,6 +196,7 @@ class ProductDraft {
     this.categoryId = 'other',
     this.estimatedPrice,
     this.note,
+    this.brand,
     this.barcode,
     this.iconKey,
   });
@@ -201,6 +207,9 @@ class ProductDraft {
   final String categoryId;
   final num? estimatedPrice;
   final String? note;
+
+  /// The wanted brand, or null for any.
+  final String? brand;
 
   /// Set when the item was added by scanning.
   final String? barcode;

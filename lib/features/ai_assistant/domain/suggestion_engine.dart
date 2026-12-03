@@ -129,7 +129,9 @@ abstract final class SuggestionEngine {
       categoryId: learned,
       estimatedPrice: draft.estimatedPrice,
       note: draft.note,
+      brand: draft.brand,
       barcode: draft.barcode,
+      iconKey: draft.iconKey,
     );
   }
 

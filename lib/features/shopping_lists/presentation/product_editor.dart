@@ -5,9 +5,11 @@ import '../../../core/constants/catalog.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
 import '../../../core/utils/formatters.dart';
+import '../domain/item_memory.dart';
 import '../domain/models.dart';
 import 'icon_picker.dart';
 import 'item_icon.dart';
+import 'list_providers.dart';
 
 /// Result of the editor sheet.
 class ProductEdit {
@@ -51,6 +53,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
   late final TextEditingController _est;
   late final TextEditingController _actual;
   late final TextEditingController _note;
+  late final TextEditingController _brand;
   late String _unit;
   late String _category;
   String? _iconKey;
@@ -65,6 +68,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     _est = TextEditingController(text: n(p.estimatedPrice));
     _actual = TextEditingController(text: n(p.actualPrice));
     _note = TextEditingController(text: p.note ?? '');
+    _brand = TextEditingController(text: p.brand ?? '');
     _unit = Catalog.units.containsKey(p.unit) ? p.unit : 'pcs';
     _category = p.categoryId;
     _iconKey = p.iconKey;
@@ -77,7 +81,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
 
   @override
   void dispose() {
-    for (final c in [_name, _qty, _est, _actual, _note]) {
+    for (final c in [_name, _qty, _est, _actual, _note, _brand]) {
       c.dispose();
     }
     super.dispose();
@@ -96,6 +100,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
           categoryId: _category,
           estimatedPrice: parseNumber(_est.text),
           note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          brand: ItemMemory.cleanBrand(_brand.text),
           iconKey: _iconKey,
         ),
         actualPrice: parseNumber(_actual.text),
@@ -139,6 +144,14 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
           ]),
           const SizedBox(height: 12),
           TextField(controller: _name, decoration: InputDecoration(labelText: s.productName)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _brand,
+            textCapitalization: TextCapitalization.words,
+            maxLength: 40,
+            decoration: InputDecoration(labelText: s.brand, hintText: s.brandHint, counterText: ''),
+          ),
+          _BrandSuggestions(brand: _brand, name: _name),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
@@ -205,6 +218,41 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
           ],
         ]),
       ),
+    );
+  }
+}
+
+/// Brands this person used before, as chips under the brand field: this
+/// item's own first, then others that match what is typed. Tap to fill in.
+class _BrandSuggestions extends ConsumerWidget {
+  const _BrandSuggestions({required this.brand, required this.name});
+
+  final TextEditingController brand;
+  final TextEditingController name;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final memory = ref.watch(itemMemoryProvider).valueOrNull ?? const <String, RememberedItem>{};
+    return ListenableBuilder(
+      listenable: Listenable.merge([brand, name]),
+      builder: (context, _) {
+        final brands = ItemMemory.brandSuggestions(brand.text, name.text, memory);
+        if (brands.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final b in brands)
+              ActionChip(
+                avatar: const Icon(Icons.history, size: 18),
+                label: Text(b),
+                onPressed: () => brand.value = TextEditingValue(
+                  text: b,
+                  selection: TextSelection.collapsed(offset: b.length),
+                ),
+              ),
+          ]),
+        );
+      },
     );
   }
 }
