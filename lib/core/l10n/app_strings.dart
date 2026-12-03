@@ -228,10 +228,16 @@ class AppStrings {
   String validUntil(String date) => t('$date পর্যন্ত চালু', 'valid until $date');
   String get inviteHow => t('সামনে থাকলে Kinbo-র স্ক্যানার দিয়ে QR স্ক্যান করলেই যোগ হবে। দূরে থাকলে নিচ থেকে পাঠান।',
       "Nearby? Scan this QR with Kinbo's scanner. Far away? Send it below.");
-  String inviteMessage(String from, String list, String code) => t(
-        '$from আপনাকে Kinbo-র "$list" বাজারের লিস্টে যোগ দিতে ডেকেছেন 🛒\n\nকোড: $code\n\nKinbo অ্যাপে অ্যাক্টিভিটি ট্যাবে "ইনভাইট কোড" ঘরে কোডটা দিন, অথবা পুরো মেসেজটাই পেস্ট করুন।',
-        '$from invited you to the "$list" shopping list on Kinbo 🛒\n\nCode: $code\n\nIn the Kinbo app, Activity tab, enter the code in "Invite code", or paste this whole message.',
+  String inviteMessage(String from, String list, String code, String link) => t(
+        '$from আপনাকে Kinbo-র "$list" বাজারের লিস্টে যোগ দিতে ডেকেছেন 🛒\n\nযোগ দিতে চাপুন: $link\n\nঅথবা Kinbo অ্যাপের অ্যাক্টিভিটি ট্যাবে কোড দিন: $code',
+        '$from invited you to the "$list" shopping list on Kinbo 🛒\n\nTap to join: $link\n\nOr enter this code in the Kinbo app, Activity tab: $code',
       );
+  String inviteFrom(String from, String list) => t('$from আপনাকে "$list" লিস্টে যোগ দিতে ডেকেছেন', '$from invited you to the "$list" list');
+  String inviteTo(String list) => t('"$list" লিস্টে যোগ দেওয়ার দাওয়াত', 'An invite to the "$list" list');
+  String get alreadyInList => t('আপনি আগে থেকেই এই লিস্টে আছেন', 'You are already in this list');
+  String get openList => t('লিস্ট খুলুন', 'Open list');
+  String get joinThisList => t('লিস্টে যোগ দিন', 'Join the list');
+  String get notNow => t('এখন না', 'Not now');
   String inviteTitle(String list) => t('"$list" লিস্টে দাওয়াত', 'Invite to "$list"');
   String get sendOnWhatsApp => t('WhatsApp-এ পাঠান', 'Send on WhatsApp');
   String get sendOnMessenger => t('Messenger-এ পাঠান', 'Send on Messenger');

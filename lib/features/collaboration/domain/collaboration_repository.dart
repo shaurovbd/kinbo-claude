@@ -10,6 +10,18 @@ class Invite {
   final DateTime expiresAt;
 }
 
+/// What an invite link shows before joining.
+class InvitePreview {
+  const InvitePreview({required this.code, required this.listId, required this.listName, required this.role, this.fromName});
+  final String code;
+  final String listId;
+  final String listName;
+  final ListRole role;
+
+  /// Who made the invite (newer invites only).
+  final String? fromName;
+}
+
 /// Sharing a list: invite codes, joining, roles, removing and leaving.
 ///
 /// On the Spark plan there is no server code: every change here is a single
@@ -18,6 +30,10 @@ class Invite {
 abstract interface class CollaborationRepository {
   /// Owner only. Creates a fresh code for [role] (editor or viewer).
   Future<Invite> createInvite(ShoppingList list, ListRole role, AppUser user);
+
+  /// The list behind [code], without joining. Throws [CollaborationFailure]
+  /// with `invite-invalid` or `invite-expired`.
+  Future<InvitePreview> previewInvite(String code);
 
   /// Joins the list behind [code] and returns its id. Throws
   /// [CollaborationFailure] with `invite-invalid`, `invite-expired` or

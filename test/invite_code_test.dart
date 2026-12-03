@@ -36,4 +36,11 @@ void main() {
   test('spaced for reading', () {
     expect(InviteCode.spaced('K7P2QX9M'), 'K7P2 QX9M');
   });
+
+  test("the invite link is Kinbo's web address with the code", () {
+    expect(InviteCode.link('K7P2QX9M'), 'https://kinbo-1ac5d.web.app/j/K7P2QX9M');
+    expect(InviteCode.find('যোগ দিতে চাপুন: https://kinbo-1ac5d.web.app/j/K7P2QX9M
+
+কোড: K7P2 QX9M'), 'K7P2QX9M');
+  });
 }

@@ -10,6 +10,7 @@ import '../features/authentication/presentation/auth_providers.dart';
 import '../features/authentication/presentation/auth_screens.dart';
 import '../features/barcode_scanner/presentation/scan_screen.dart';
 import '../features/collaboration/presentation/activity_screen.dart';
+import '../features/collaboration/presentation/join_invite_screen.dart';
 import '../features/collaboration/presentation/members_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/insights/presentation/insights_screen.dart';
@@ -44,13 +45,21 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final signedIn = repo.currentUser != null;
       final public = _publicPaths.contains(state.matchedLocation);
-      if (!signedIn && !public) return '/login';
-      if (signedIn && public) return '/home';
+      // An invite link opened before signing in is kept for after it.
+      if (!signedIn && !public) {
+        return state.uri.path.startsWith('/j/') ? '/login?from=${Uri.encodeComponent(state.uri.path)}' : '/login';
+      }
+      if (signedIn && public) {
+        final from = state.uri.queryParameters['from'];
+        return from != null && from.startsWith('/j/') ? from : '/home';
+      }
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/scan', builder: (_, __) => const ScanScreen()),
+      // Invite links: https://kinbo-1ac5d.web.app/j/CODE and kinbo://app/j/CODE
+      GoRoute(path: '/j/:code', builder: (_, state) => JoinInviteScreen(code: state.pathParameters['code']!)),
       GoRoute(
         path: '/lists/:id',
         builder: (_, state) => ListDetailScreen(listId: state.pathParameters['id']!),

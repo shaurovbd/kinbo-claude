@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinbo · বাজারের লিস্টে দাওয়াত</title>
+<meta property="og:title" content="Kinbo-তে বাজারের লিস্টে দাওয়াত">
+<meta property="og:description" content="চাপ দিয়ে লিস্টে যোগ দিন — সবাই মিলে বাজারের লিস্ট আর খরচের হিসাব।">
+<meta property="og:image" content="https://kinbo-1ac5d.web.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1e3a">
+<link rel="icon" href="/bag.png">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font-family: "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+    background: linear-gradient(180deg, #0b1e3a, #144c8c); color: #fff;
+  }
+  main { width: min(420px, 100%); padding: 28px 22px; text-align: center; }
+  img { width: 128px; height: auto; }
+  h1 { font-size: 22px; line-height: 1.4; margin: 16px 0 6px; }
+  p { color: #c9daf0; margin: 0 0 18px; line-height: 1.6; }
+  .code {
+    font: 700 30px/1 ui-monospace, "Roboto Mono", monospace; letter-spacing: 4px;
+    background: #d6eefe; color: #00344f; border-radius: 14px; padding: 16px 8px; margin: 8px 0 18px;
+  }
+  .btn {
+    display: block; width: 100%; padding: 15px; border-radius: 14px; border: 0; margin-top: 10px;
+    font: 600 17px/1.2 inherit; font-family: inherit; text-decoration: none; cursor: pointer;
+  }
+  .primary { background: #35adfb; color: #00344f; }
+  .ghost { background: transparent; color: #fff; border: 1px solid #5f86b8; }
+  .note { font-size: 14px; margin-top: 18px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/bag.png" alt="Kinbo">
+  <h1>Kinbo-তে বাজারের লিস্টে দাওয়াত</h1>
+  <p id="lead">Kinbo অ্যাপ থাকলে নিচের বাটনে চাপুন, লিস্টে যোগ দেওয়ার পাতা খুলবে।</p>
+  <div class="code" id="code">—</div>
+  <a class="btn primary" id="open" href="#">Kinbo-তে খুলুন</a>
+  <button class="btn ghost" id="copy" type="button">কোড কপি করুন</button>
+  <p class="note hidden" id="noapp">মনে হচ্ছে ফোনে Kinbo নেই। অ্যাপটা নামিয়ে খুলুন, তারপর অ্যাক্টিভিটি ট্যাবে এই কোডটা দিন।</p>
+  <p class="note hidden" id="bad">লিংকটা ঠিক নেই। যিনি দাওয়াত দিয়েছেন, তাঁর কাছ থেকে কোডটা আবার চেয়ে নিন।</p>
+</main>
+<script>
+  // /j/CODE: 8 characters without look-alikes (no I, L, O, 0, 1).
+  var m = location.pathname.match(/^\/j\/([A-HJKMNP-Za-hjkmnp-z2-9]{8})\/?$/);
+  var code = m ? m[1].toUpperCase() : null;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!code) {
+    ['open', 'copy', 'lead'].forEach(function (id) { $(id).classList.add('hidden'); });
+    $('code').classList.add('hidden');
+    $('bad').classList.remove('hidden');
+  } else {
+    $('code').textContent = code.slice(0, 4) + ' ' + code.slice(4);
+    var back = location.origin + location.pathname + '?noapp=1';
+    // Android: open the app by its kinbo:// link; without the app, come back here.
+    $('open').href = /Android/i.test(navigator.userAgent)
+      ? 'intent://app/j/' + code + '#Intent;scheme=kinbo;package=com.kinbo.app;S.browser_fallback_url=' + encodeURIComponent(back) + ';end'
+      : 'kinbo://app/j/' + code;
+    if (/[?&]noapp=1/.test(location.search)) $('noapp').classList.remove('hidden');
+    $('copy').addEventListener('click', function () {
+      var done = function () { $('copy').textContent = 'কপি হয়েছে ✓'; };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, done); else done();
+    });
+  }
+</script>
+</body>
+</html>

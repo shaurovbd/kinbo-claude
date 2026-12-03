@@ -11,6 +11,7 @@ it runs, then this script applies Kinbo's settings:
   * app label "Kinbo" and INTERNET permission
   * launcher icon and native splash from tool/android_res
   * MainActivity with the kinbo/share channel (share sheet, send to one app)
+  * invite links (https://kinbo-1ac5d.web.app/j/..., kinbo://app/j/...) open the app
 
 It is idempotent: running it twice changes nothing the second time.
 """
@@ -129,6 +130,29 @@ def configure_manifest() -> None:
             text = text.replace("<queries>", "<queries>\n        " + intent, 1)
         else:
             text = text.replace("</manifest>", "    <queries>\n        " + intent + "\n    </queries>\n</manifest>", 1)
+    # Invite links open the app. The https one opens it directly once the
+    # site's /.well-known/assetlinks.json names this app's signing key.
+    if "kinbo-1ac5d.web.app" not in text:
+        links = (
+            '<meta-data android:name="flutter_deeplinking_enabled" android:value="true"/>\n'
+            '            <intent-filter android:autoVerify="true">\n'
+            '                <action android:name="android.intent.action.VIEW"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+            '                <data android:scheme="https" android:host="kinbo-1ac5d.web.app" android:pathPrefix="/j/"/>\n'
+            '                <data android:scheme="https" android:host="kinbo-1ac5d.firebaseapp.com" android:pathPrefix="/j/"/>\n'
+            '            </intent-filter>\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.intent.action.VIEW"/>\n'
+            '                <category android:name="android.intent.category.DEFAULT"/>\n'
+            '                <category android:name="android.intent.category.BROWSABLE"/>\n'
+            '                <data android:scheme="kinbo" android:host="app"/>\n'
+            '            </intent-filter>\n'
+            '        </activity>'
+        )
+        if "</activity>" not in text:
+            fail("no </activity> in AndroidManifest.xml")
+        text = text.replace("</activity>", links, 1)
     path.write_text(text, encoding="utf-8")
 
 
