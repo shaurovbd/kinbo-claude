@@ -8,6 +8,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/feedback.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../authentication/presentation/auth_providers.dart';
+import '../../collaboration/presentation/members_screen.dart' show collaborationRepositoryProvider;
 import '../domain/models.dart';
 import 'list_providers.dart';
 import 'new_list_sheet.dart';
@@ -106,6 +107,11 @@ Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList l
   final repo = ref.read(listRepositoryProvider);
   final isOwner = list.ownerId == user.uid;
   final canEdit = list.canEdit(user.uid);
+  // A shared list is archived for everyone only by its owner; the others
+  // hide it for themselves, or leave.
+  final canArchive = isOwner || (canEdit && !list.isShared);
+  final canHide = !isOwner && list.isShared;
+  final hiddenByMe = ref.read(hiddenListsProvider).valueOrNull?.contains(list.id) ?? false;
 
   final action = await showModalBottomSheet<String>(
     context: context,
@@ -114,11 +120,24 @@ Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList l
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (canEdit) ListTile(leading: const Icon(Icons.edit_outlined), title: Text(s.rename), onTap: () => Navigator.pop(ctx, 'rename')),
         ListTile(leading: const Icon(Icons.copy_outlined), title: Text(s.duplicate), onTap: () => Navigator.pop(ctx, 'duplicate')),
-        if (canEdit)
+        if (canArchive)
           ListTile(
             leading: Icon(list.archived ? Icons.unarchive_outlined : Icons.archive_outlined),
             title: Text(list.archived ? s.unarchive : s.archive),
             onTap: () => Navigator.pop(ctx, 'archive'),
+          ),
+        if (canHide || hiddenByMe)
+          ListTile(
+            leading: Icon(hiddenByMe ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+            title: Text(hiddenByMe ? s.showForMe : s.hideForMe),
+            subtitle: hiddenByMe ? null : Text(s.hideForMeHelp),
+            onTap: () => Navigator.pop(ctx, 'hide'),
+          ),
+        if (!isOwner)
+          ListTile(
+            leading: Icon(Icons.logout, color: Theme.of(ctx).colorScheme.error),
+            title: Text(s.leaveList, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+            onTap: () => Navigator.pop(ctx, 'leave'),
           ),
         if (isOwner)
           ListTile(
@@ -145,6 +164,25 @@ Future<void> showListActions(BuildContext context, WidgetRef ref, ShoppingList l
       }
     case 'archive':
       fireAndReport(context, repo.setArchived(list, !list.archived, user), s.somethingWrong);
+    case 'hide':
+      final hide = !hiddenByMe;
+      fireAndReport(context, repo.setHiddenForMe(list.id, user.uid, hide), s.somethingWrong);
+      if (hide) {
+        showMessage(context, s.hiddenForMe);
+        final router = GoRouter.of(context);
+        if (router.canPop() && GoRouterState.of(context).uri.path.startsWith('/lists/')) router.pop();
+      }
+    case 'leave':
+      final ok = await confirm(context,
+          title: s.leaveList, body: s.leaveListConfirm(list.name), confirmLabel: s.leave, cancelLabel: s.cancel, destructive: true);
+      if (!ok || !context.mounted) return;
+      final router = GoRouter.of(context);
+      try {
+        await ref.read(collaborationRepositoryProvider).leave(list, user);
+        if (router.canPop()) router.pop();
+      } catch (e) {
+        if (context.mounted) showMessage(context, withErrorCode(s.somethingWrong, e));
+      }
     case 'delete':
       final ok = await confirm(context,
           title: s.deleteList, body: s.deleteListConfirm(list.name), confirmLabel: s.delete, cancelLabel: s.cancel, destructive: true);

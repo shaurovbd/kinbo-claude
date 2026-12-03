@@ -114,6 +114,13 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(s.editProduct, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+            if (widget.canRemove)
+              IconButton(
+                tooltip: s.removeProduct,
+                color: Theme.of(context).colorScheme.error,
+                onPressed: () => Navigator.pop(context, const ProductEdit(remove: true)),
+                icon: const Icon(Icons.delete_outline),
+              ),
             // The picture: tap to choose another, or none.
             InkWell(
               borderRadius: BorderRadius.circular(14),

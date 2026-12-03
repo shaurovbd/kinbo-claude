@@ -31,6 +31,10 @@ abstract interface class ListRepository {
   /// Several items at once (e.g. a recipe's ingredients), in batches.
   Future<void> addProducts(ShoppingList list, List<ProductDraft> drafts, AppUser user);
 
+  /// Lists this person hid for themselves (users/{uid}.hiddenLists).
+  Stream<Set<String>> watchHiddenLists(String uid);
+  Future<void> setHiddenForMe(String listId, String uid, bool hidden);
+
   /// Asks Kinbo's makers for a picture for [name]: they read these requests
   /// in the Firebase console. Nobody can read them in the app.
   Future<void> requestIcon(String name, AppUser user);

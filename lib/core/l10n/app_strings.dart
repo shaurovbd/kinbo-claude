@@ -267,6 +267,10 @@ class AppStrings {
   String get revoke => t('বাতিল করুন', 'Revoke');
   String get invitesRevoked => t('আগের সব কোড বাতিল হয়েছে', 'All earlier codes are revoked');
   String removeMemberConfirm(String n) => t('$n আর এই লিস্ট দেখতে পারবে না, আর আগের সব ইনভাইট কোড বাতিল হবে।', '$n will no longer see this list, and all earlier invite codes stop working.');
+  String get hideForMe => t('আমার কাছ থেকে সরান', 'Hide for me');
+  String get showForMe => t('আবার দেখান', 'Show again');
+  String get hideForMeHelp => t('অন্যরা আগের মতোই দেখবে; আপনি "আর্কাইভ"-এ পাবেন', 'Others still see it; you will find it under Archived');
+  String get hiddenForMe => t('সরানো হয়েছে, "আর্কাইভ"-এ আছে', 'Hidden; find it under Archived');
   String get leaveList => t('লিস্ট ছেড়ে দিন', 'Leave list');
   String get leave => t('ছেড়ে দিন', 'Leave');
   String leaveListConfirm(String n) => t('"$n" লিস্ট আপনার কাছ থেকে সরে যাবে। আবার যোগ দিতে নতুন কোড লাগবে।', '"$n" will be removed for you. You will need a new code to rejoin.');
