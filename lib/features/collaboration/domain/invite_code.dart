@@ -21,7 +21,7 @@ abstract final class InviteCode {
     final link = RegExp('(?:kinbo://join/|/j/)($_c{8})(?![A-Za-z0-9])', caseSensitive: false).firstMatch(text);
     if (link != null) return link.group(1)!.toUpperCase();
     // In a message the code is written in capitals, "AB12 CD34".
-    final inText = RegExp('(?<![A-Za-z0-9])($_c{4})[ \-]?($_c{4})(?![A-Za-z0-9])').firstMatch(text);
+    final inText = RegExp('(?<![A-Za-z0-9])($_c{4})[ -]?($_c{4})(?![A-Za-z0-9])').firstMatch(text);
     if (inText != null) return '${inText.group(1)}${inText.group(2)}';
     return null;
   }
