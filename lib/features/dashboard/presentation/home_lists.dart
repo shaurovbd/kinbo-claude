@@ -103,7 +103,7 @@ class HomeListCard extends ConsumerWidget {
                       style: text.bodySmall?.copyWith(color: c.inkSoft),
                     ),
                     Text(
-                      formatTaka(list.actualTotal, bengaliDigits: bn),
+                      s.listSpent(list.isShared, formatTaka(list.actualTotal, bengaliDigits: bn)),
                       style: text.bodySmall?.copyWith(color: c.ink, fontWeight: FontWeight.w600),
                     ),
                   ]),

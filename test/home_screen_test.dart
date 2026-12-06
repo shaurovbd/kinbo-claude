@@ -89,6 +89,7 @@ void main() {
     expect(find.text('১২/১৫ কেনা'), findsNWidgets(2));
     expect(find.text('৭০%'), findsOneWidget);
     expect(find.text('৳৩,৫৫০'), findsOneWidget);
+    expect(find.text('সবাই মিলে খরচ ৳১,৮৫০'), findsNWidgets(2));
     expect(find.text('মুদি'), findsOneWidget);
     expect(find.text('৪০%'), findsOneWidget);
   });

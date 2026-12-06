@@ -100,6 +100,40 @@ class ListDetailScreen extends ConsumerWidget {
   }
 }
 
+/// On a shared list, what each member spent: "You ৳300 · Rahim ৳200".
+class _SpendingSplit extends ConsumerWidget {
+  const _SpendingSplit({required this.list, required this.user, this.style});
+  final ShoppingList list;
+  final AppUser user;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.s;
+    final bn = ref.watch(bnDigitsProvider);
+    final products = ref.watch(productsProvider(list.id)).valueOrNull ?? const <Product>[];
+    final split = spendingByMember(products, first: user.uid);
+    if (split.isEmpty) return const SizedBox.shrink();
+    String name(String uid) {
+      if (uid == user.uid) return s.youShort;
+      final bought = products.where((p) => p.purchasedBy == uid).map((p) => p.purchasedByName).whereType<String>();
+      final full = list.memberNames[uid] ?? (bought.isEmpty ? '?' : bought.first);
+      final short = firstName(full);
+      return short.isEmpty ? '?' : short;
+    }
+
+    final text = split.map((e) => '${name(e.key)} ${formatTaka(e.value, bengaliDigits: bn)}').join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Semantics(
+        label: '${s.spendingSplit}: $text',
+        excludeSemantics: true,
+        child: Text(text, style: style, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.end),
+      ),
+    );
+  }
+}
+
 class _Summary extends ConsumerWidget {
   const _Summary({required this.list, required this.user, required this.canEdit});
   final ShoppingList list;
@@ -125,10 +159,11 @@ class _Summary extends ConsumerWidget {
               ),
             ),
             Text(
-              '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))} · ${s.spent(formatTaka(list.actualTotal, bengaliDigits: bn))}',
+              '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))} · ${s.listSpent(list.isShared, formatTaka(list.actualTotal, bengaliDigits: bn))}',
               style: style,
             ),
           ]),
+          if (list.isShared) _SpendingSplit(list: list, user: user, style: style),
           const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
