@@ -62,7 +62,8 @@ class ShoppingListCard extends ConsumerWidget {
               Expanded(
                 child: Text(
                   '${s.progress(formatNumber(list.purchasedCount, bengaliDigits: bn), formatNumber(list.itemCount, bengaliDigits: bn))} · '
-                  '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))}',
+                  '${s.estimated(formatTaka(list.estimatedTotal, bengaliDigits: bn))} · '
+                  '${s.listSpent(list.isShared, formatTaka(list.actualTotal, bengaliDigits: bn))}',
                   style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),

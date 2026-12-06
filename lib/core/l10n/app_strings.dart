@@ -128,6 +128,12 @@ class AppStrings {
   String progress(String done, String total) => t('$total-টির মধ্যে $done-টি কেনা', '$done of $total bought');
   String estimated(String amount) => t('আনুমানিক $amount', 'Est. $amount');
   String spent(String amount) => t('খরচ $amount', 'Spent $amount');
+  String spentTogether(String amount) => t('সবাই মিলে খরচ $amount', 'Spent together $amount');
+
+  /// What a list cost: the person's own total, or everyone's on a shared list.
+  String listSpent(bool shared, String amount) => shared ? spentTogether(amount) : spent(amount);
+  String get youShort => t('আপনি', 'You');
+  String get spendingSplit => t('কে কত খরচ করেছে', 'Who spent how much');
   String copyOf(String n) => t('$n (কপি)', '$n (copy)');
 
   // Products

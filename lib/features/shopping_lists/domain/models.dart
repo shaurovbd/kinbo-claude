@@ -120,6 +120,26 @@ class ShoppingList {
   }
 }
 
+/// What each member spent on a list's bought items, by user id. The given
+/// [first] id (usually the current person) comes first if present, then the
+/// rest from most to least. Items without a known buyer or price are skipped.
+List<MapEntry<String, num>> spendingByMember(Iterable<Product> products, {String? first}) {
+  final totals = <String, num>{};
+  for (final p in products) {
+    final buyer = p.purchasedBy;
+    if (!p.isPurchased || buyer == null) continue;
+    final price = p.effectivePrice;
+    if (price <= 0) continue;
+    totals[buyer] = (totals[buyer] ?? 0) + price;
+  }
+  return totals.entries.toList()
+    ..sort((a, b) {
+      if (a.key == first) return -1;
+      if (b.key == first) return 1;
+      return b.value.compareTo(a.value);
+    });
+}
+
 class Product {
   const Product({
     required this.id,
