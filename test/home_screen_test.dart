@@ -13,6 +13,7 @@ import 'package:kinbo/features/insights/presentation/insights_providers.dart';
 import 'package:kinbo/features/shopping_lists/domain/models.dart';
 import 'package:kinbo/features/shopping_lists/domain/item_memory.dart';
 import 'package:kinbo/features/shopping_lists/presentation/list_providers.dart';
+import 'package:kinbo/features/profile/presentation/privacy_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 ShoppingList _list(int i, {String? name, int members = 2}) {
@@ -62,6 +63,7 @@ void main() {
           expensesProvider.overrideWith((ref, month) => Stream.value(const <Expense>[])),
           itemMemoryProvider.overrideWith((ref) => Stream.value(const <String, RememberedItem>{})),
           hiddenListsProvider.overrideWith((ref) => Stream.value(const <String>{})),
+          hidePhotoProvider.overrideWith((ref) => Stream.value(false)),
         ],
         child: MaterialApp(
           theme: dark ? AppTheme.dark() : AppTheme.light(),

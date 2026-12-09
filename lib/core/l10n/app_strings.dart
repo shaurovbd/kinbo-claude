@@ -342,6 +342,62 @@ class AppStrings {
         'Your account, your own lists and expense history will be deleted. You will be removed from shared lists. This cannot be undone.',
       );
   String get version => 'Kinbo 0.1.0';
+
+  // Privacy
+  String get privacy => t('প্রাইভেসি ও নিরাপত্তা', 'Privacy & security');
+  String get privacyHelp => t('কে কী দেখে, আপনার ডেটা নিয়ন্ত্রণ', 'Who sees what, control your data');
+  String get privacyWhoSees => t('কে কী দেখতে পায়', 'Who sees what');
+  String get privacyWhoSeesBody => t(
+        '• আপনার একার লিস্ট, খরচ, বাজেট আর ইনসাইট শুধু আপনিই দেখেন।\n'
+            '• শেয়ার্ড লিস্টের সদস্যরা দেখেন: আপনার নাম, ছবি (চাইলে বন্ধ করতে পারেন), আপনি কী যোগ করেছেন ও কিনেছেন, কত দাম দিয়েছেন।\n'
+            '• বারকোড স্ক্যান করে যে নাম দেন, সেটা সবার জন্য শেয়ার্ড ক্যাটালগে যায়; অন্যরা আপনার নাম দেখেন না।\n'
+            '• কোনো বিজ্ঞাপন বা ট্র্যাকার নেই; আপনার ডেটা বিক্রি করা হয় না।',
+        '• Your solo lists, expenses, budgets and insights are visible only to you.\n'
+            '• Members of a shared list see your name, your photo (you can turn it off), what you added and bought, and what you paid.\n'
+            '• Names you give to scanned barcodes go into a shared catalog for everyone; others do not see your name.\n'
+            '• No ads or trackers; your data is not sold.',
+      );
+  String get showPhotoOnLists => t('শেয়ার্ড লিস্টে আমার ছবি দেখান', 'Show my photo on shared lists');
+  String get showPhotoOnListsHelp =>
+      t('বন্ধ করলে সদস্যরা শুধু নামের আদ্যক্ষর দেখবেন', 'When off, members see only your initial');
+  String get yourData => t('আপনার ডেটা', 'Your data');
+  String get clearItemMemory => t('মনে রাখা জিনিস মুছুন', 'Clear remembered items');
+  String get clearItemMemoryHelp =>
+      t('আগের পরিমাণ, একক ও দাম যা সাজেশনে আসে', 'Past amounts, units and prices used for suggestions');
+  String get clearItemMemoryConfirm => t(
+        'Kinbo যত জিনিসের পরিমাণ, একক ও দাম মনে রেখেছে, সব মুছে যাবে। লিস্ট আর খরচের হিসাব থাকবে।',
+        'Everything Kinbo remembered about your items (amounts, units, prices) will be erased. Your lists and expenses stay.',
+      );
+  String get clear => t('মুছুন', 'Clear');
+  String itemMemoryCleared(int n) => t('$nটি মনে রাখা জিনিস মোছা হয়েছে', '$n remembered items cleared');
+  String get privacyPolicy => t('প্রাইভেসি পলিসি', 'Privacy policy');
+  String get privacyPolicyUrl => 'https://kinbo-1ac5d.web.app/privacy';
+  String get linkCopied => t('লিংক কপি হয়েছে', 'Link copied');
+  String get privacyPolicyBody => t(
+        'যা রাখা হয়: আপনার নাম, ইমেইল ও (Google লগইনে) ছবি; লিস্ট, জিনিস, দাম, খরচ, বাজেট; '
+            'সাজেশনের জন্য মনে রাখা জিনিস। সবকিছু Google Firebase-এ নিরাপদে থাকে, শুধু Kinbo চালানোর জন্য।\n\n'
+            'ভয়েস ইনপুট: ফোনের নিজস্ব কথা-চেনার সার্ভিস (যেমন Google) ব্যবহার হয়; Kinbo কোনো রেকর্ডিং রাখে না।\n'
+            'ক্যামেরা: শুধু বারকোড পড়তে, ফোনের ভেতরেই; ছবি কোথাও যায় না।\n\n'
+            'অ্যাকাউন্ট মুছলে আপনার নিজের লিস্ট, খরচ, বাজেট, মনে রাখা জিনিস ও প্রোফাইল মুছে যায়। '
+            'শেয়ার্ড লিস্টে আগের কেনাকাটার পাশে আপনার নাম ও অ্যাক্টিভিটি অন্য সদস্যদের জন্য থেকে যেতে পারে।',
+        'What is stored: your name, email and (with Google sign-in) photo; lists, items, prices, expenses, budgets; '
+            'items remembered for suggestions. Everything is kept in Google Firebase, only to run Kinbo.\n\n'
+            'Voice input uses your phone\'s own speech service (such as Google); Kinbo keeps no recordings.\n'
+            'Camera: only to read barcodes, on the phone; no pictures are sent anywhere.\n\n'
+            'Deleting your account removes your own lists, expenses, budgets, remembered items and profile. '
+            'On shared lists, your name next to past purchases and your activity may stay for the other members.',
+      );
+
+  // Ad-free
+  String get adFree => t('বিজ্ঞাপনমুক্ত Kinbo', 'Ad-free Kinbo');
+  String get adFreeHelp => t('শীঘ্রই আসছে', 'Coming soon');
+  String get adFreeBody => t(
+        'এখন Kinbo-তে কোনো বিজ্ঞাপন নেই। ভবিষ্যতে ফ্রি ভার্সনে বিজ্ঞাপন এলে, বিজ্ঞাপনমুক্ত প্ল্যান নিলে কোনো বিজ্ঞাপন দেখাবে না। '
+            'প্ল্যান চালু হলে এখান থেকেই নিতে পারবেন।',
+        'Kinbo has no ads today. If the free version gets ads later, the ad-free plan will show none. '
+            'You will be able to get it right here once it launches.',
+      );
+  String get ok => t('ঠিক আছে', 'OK');
 }
 
 /// Strings for the current language.

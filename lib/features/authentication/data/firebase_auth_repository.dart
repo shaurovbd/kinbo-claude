@@ -143,6 +143,11 @@ class FirebaseAuthRepository implements AuthRepository {
           throw const AuthFailure('requires-recent-login');
         }
         final uid = user.uid;
+        final userRef = _db.collection(Paths.users).doc(uid);
+
+        // 0. Stop the app putting the profile photo back on lists while we
+        // take it off them below.
+        await userRef.set({'hidePhoto': true}, SetOptions(merge: true));
 
         // 1. Lists: delete solo lists, hand over owned shared lists, leave the rest.
         final lists = await _db.collection(Paths.lists).where('memberIds', arrayContains: uid).get();
@@ -162,8 +167,15 @@ class FirebaseAuthRepository implements AuthRepository {
               'roles.$heir': 'owner',
               'roles.$uid': FieldValue.delete(),
               'memberNames.$uid': FieldValue.delete(),
+              'memberPhotos.$uid': FieldValue.delete(),
             });
           } else {
+            // The leave rule allows no other field, so the photo goes first.
+            if (strMap(data['memberPhotos']).containsKey(uid)) {
+              try {
+                await doc.reference.update({'memberPhotos.$uid': FieldValue.delete()});
+              } catch (_) {}
+            }
             await doc.reference.update({
               'memberIds': FieldValue.arrayRemove([uid]),
               'roles.$uid': FieldValue.delete(),
@@ -176,8 +188,8 @@ class FirebaseAuthRepository implements AuthRepository {
         await _deleteQuery(_db.collection(Paths.expenses).where('payerId', isEqualTo: uid));
 
         // 3. Personal sub-collections, then the user document.
-        final userRef = _db.collection(Paths.users).doc(uid);
-        for (final sub in [Paths.monthlyStats, Paths.itemMemory, 'budgets', 'categories']) {
+        // 'catalog' holds private names for barcodes.
+        for (final sub in [Paths.monthlyStats, Paths.itemMemory, 'budgets', 'categories', 'catalog']) {
           await _deleteSubcollection(userRef.collection(sub));
         }
         await userRef.delete();
