@@ -14,6 +14,7 @@ import '../features/collaboration/presentation/join_invite_screen.dart';
 import '../features/collaboration/presentation/members_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/insights/presentation/insights_screen.dart';
+import '../features/profile/presentation/privacy_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/shopping_lists/presentation/list_detail_screen.dart';
 import '../features/shopping_lists/presentation/lists_screen.dart';
@@ -58,6 +59,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/scan', builder: (_, __) => const ScanScreen()),
+      GoRoute(path: '/privacy', builder: (_, __) => const PrivacyScreen()),
       // Invite links: https://kinbo-1ac5d.web.app/j/CODE and kinbo://app/j/CODE
       GoRoute(path: '/j/:code', builder: (_, state) => JoinInviteScreen(code: state.pathParameters['code']!)),
       GoRoute(

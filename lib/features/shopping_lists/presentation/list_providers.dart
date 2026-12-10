@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../firebase/firebase_providers.dart';
 import '../../authentication/presentation/auth_providers.dart';
 import '../../../core/l10n/locale_controller.dart';
+import '../../profile/data/privacy_repository.dart';
+import '../../profile/presentation/privacy_providers.dart';
 import '../data/firestore_list_repository.dart';
 import '../data/item_memory_repository.dart';
 import '../domain/item_memory.dart';
@@ -48,14 +50,18 @@ final myListsProvider = StreamProvider<List<ShoppingList>>((ref) {
 /// Keeps the user's profile photo on each of their lists, so the other
 /// members see it. Writes only when it differs; a refused write (rules not
 /// yet published) is not retried until the app restarts.
+/// When the person hides their photo (privacy settings) it is removed instead;
+/// nothing is written until that choice has loaded.
 final photoSyncProvider = Provider<void>((ref) {
+  final choice = ref.watch(hidePhotoProvider);
+  final hide = choice.valueOrNull ?? (choice.hasError ? false : null);
+  if (hide == null) return;
   final tried = <String>{};
   ref.listen<AsyncValue<List<ShoppingList>>>(myListsProvider, (_, next) {
     final user = ref.read(currentUserProvider);
     final lists = next.valueOrNull;
     if (user == null || lists == null) return;
-    final photo = user.photoUrl;
-    final want = photo != null && photo.startsWith('https://') ? photo : null;
+    final want = wantedListPhoto(user.photoUrl, hide: hide);
     for (final l in lists) {
       if (l.hasPendingWrites || l.memberPhotos[user.uid] == want) continue;
       if (!tried.add('${l.id}|$want')) continue;

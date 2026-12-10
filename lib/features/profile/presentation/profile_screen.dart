@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
@@ -105,6 +106,27 @@ class ProfileScreen extends ConsumerWidget {
         Card(
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.workspace_premium_outlined),
+              title: Text(s.adFree),
+              subtitle: Text(s.adFreeHelp),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showAdFree(context, s),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.shield_outlined),
+              title: Text(s.privacy),
+              subtitle: Text(s.privacyHelp),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/privacy'),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
             ListTile(leading: const Icon(Icons.logout), title: Text(s.logout), onTap: repo.signOut),
             const Divider(height: 1),
             ListTile(
@@ -130,6 +152,38 @@ class ProfileScreen extends ConsumerWidget {
         const SizedBox(height: 16),
         Center(child: Text(s.version, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant))),
       ]),
+    );
+  }
+
+  /// No ads and no payments exist yet, so this only explains the plan.
+  /// Nothing is stored: a client-written "paid" flag could be faked.
+  void _showAdFree(BuildContext context, AppStrings s) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final theme = Theme.of(ctx);
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(Icons.workspace_premium, color: theme.colorScheme.primary, size: 28),
+                const SizedBox(width: 10),
+                Expanded(child: Text(s.adFree, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+                Chip(label: Text(s.adFreeHelp), visualDensity: VisualDensity.compact),
+              ]),
+              const SizedBox(height: 12),
+              Text(s.adFreeBody, style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(s.ok)),
+              ),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
