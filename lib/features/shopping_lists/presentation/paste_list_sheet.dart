@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/constants/catalog.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/locale_controller.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/feedback.dart';
+import '../../quick_input/data/list_photo_reader.dart';
 import '../domain/models.dart';
 import '../domain/quick_parser.dart';
 import 'item_icon.dart';
@@ -33,10 +36,45 @@ class _PasteListSheetState extends ConsumerState<_PasteListSheet> {
   /// Items the person unticked, by position.
   final _skipped = <int>{};
 
+  /// True while a photo is being read.
+  bool _reading = false;
+
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  /// A photo of a written list, read by Gemini into the text box, where the
+  /// person can check and fix it before adding.
+  Future<void> _photo(ImageSource source) async {
+    final s = ref.read(stringsProvider);
+    final XFile? picked;
+    try {
+      picked = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 80);
+    } catch (e) {
+      if (mounted) showMessage(context, withErrorCode(s.photoReadFailed, e));
+      return;
+    }
+    if (picked == null || !mounted) return;
+    setState(() => _reading = true);
+    try {
+      final text = await ref.read(listPhotoReaderProvider).read(await picked.readAsBytes());
+      if (!mounted) return;
+      if (text.isEmpty) {
+        showMessage(context, s.photoNoList);
+        return;
+      }
+      setState(() {
+        final before = _text.text.trim();
+        _text.text = before.isEmpty ? text : '$before\n$text';
+        _skipped.clear();
+      });
+    } catch (e) {
+      if (mounted) showMessage(context, withErrorCode(s.photoReadFailed, e));
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
   }
 
   // Read only on a tap: Android shows a notice whenever an app reads the clipboard.
@@ -75,14 +113,31 @@ class _PasteListSheetState extends ConsumerState<_PasteListSheet> {
             decoration: InputDecoration(hintText: s.pasteListHint),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: _paste,
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            OutlinedButton.icon(
+              onPressed: _reading ? null : _paste,
               icon: const Icon(Icons.content_paste),
               label: Text(s.pasteFromClipboard),
             ),
-          ),
+            OutlinedButton.icon(
+              onPressed: _reading ? null : () => _photo(ImageSource.camera),
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: Text(s.photoOfList),
+            ),
+            OutlinedButton.icon(
+              onPressed: _reading ? null : () => _photo(ImageSource.gallery),
+              icon: const Icon(Icons.photo_library_outlined),
+              label: Text(s.photoFromGallery),
+            ),
+          ]),
+          if (_reading) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(s.photoReading)),
+            ]),
+          ],
           if (drafts.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(s.itemsFound(formatNumber(drafts.length, bengaliDigits: bn)), style: theme.textTheme.titleSmall),
